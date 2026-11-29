@@ -1916,7 +1916,8 @@ function mostrarEsqueci() {
 }
 
 function mostrarCodigoSenha(email) {
-  telaCentral(rumiTopoEntrada('Criar uma senha nova', 'Se <b>' + esc(email) + '</b> tiver conta, o código já está a caminho (confira também o spam).') +
+  telaCentral(rumiTopoEntrada('Criar uma senha nova', 'Se <b>' + esc(email) + '</b> tiver conta, o código já está a caminho (confira também o spam). ' +
+    'Se em alguns minutos não chegar nada, esse e-mail pode não ter conta: volte e use <b>Criar minha conta</b>.') +
     rumiCampoEntrada('esCodigo', 'Código', 'text', 'inputmode="numeric" maxlength="6" autocomplete="one-time-code"') +
     rumiCampoEntrada('esNova', 'Nova senha (mínimo 8 caracteres)', 'password', 'autocomplete="new-password"') +
     rumiCampoEntrada('esRepete', 'Repita a nova senha', 'password', 'autocomplete="new-password"') +
