@@ -231,7 +231,8 @@ var ARGUMENTOS_API = {
   api_pipefySalvarCampos: ['codigo', 'alteracoes'], api_pipefyCriarCard: ['pipe', 'titulo'],
   api_salvarBaseAnexos: ['url'], api_nomesUsuarios: [],
   api_excluirDesvio: ['codigo'], api_pipefyExcluirCard: ['codigo'],
-  api_lixeira: [], api_restaurarLixeira: ['id']
+  api_lixeira: [], api_restaurarLixeira: ['id'],
+  api_anexarArquivo: ['codigo', 'nome', 'tipo', 'base64'], api_baixarArquivo: ['id'], api_excluirAnexo: ['id']
 };
 
 function enviarApi(acao, argumentos) {
@@ -1284,7 +1285,7 @@ function desenharCardPipefy() {
   switch (st.aba) {
     case 'comentarios': corpo = pfAbaComentarios(d); break;
     case 'emails': corpo = pfAbaEmails(d.emails, d.baseAnexos, d.emailCard); break;
-    case 'anexos': corpo = pfAbaAnexos(d.anexos, d.baseAnexos, c.pastaOneDrive); break;
+    case 'anexos': corpo = pfAbaAnexos(d.anexos, d.baseAnexos, c.pastaOneDrive, { codigo: c.codigo, podeEditar: d.podeEditar }); break;
     case 'historico': corpo = pfAbaHistorico(d); break;
     case 'conexoes': corpo = pfAbaConexoes(d); break;
     default: corpo = pfAbaCampos(d, function (f) { return f !== c.fase; }, true);
@@ -1535,22 +1536,146 @@ function pfAbaEmails(emails, base, endereco) {
     }).join('') + '</div></section>';
 }
 
-function pfAbaAnexos(anexos, base, pasta) {
-  if (!anexos.length) return '<section class="painel p-6 text-center text-sm text-paipe-suave">Nenhum anexo neste card.</section>';
+/* opc = { codigo, podeEditar }: com eles a seção ganha o botão "Anexar arquivo". */
+function pfAbaAnexos(anexos, base, pasta, opc) {
+  opc = opc || {};
+  var podeAnexar = !!(opc.podeEditar && opc.codigo);
+  var botaoAnexar = podeAnexar ?
+    '<input type="file" id="pfArquivo" multiple class="hidden" onchange="pfAnexar(this, \'' + esc(opc.codigo) + '\')" />' +
+    '<button class="botao-primario px-3 py-1.5" onclick="document.getElementById(\'pfArquivo\').click()">' + icone('anexo', 14) + ' Anexar arquivo</button>' : '';
+  var dica = podeAnexar ? '<p class="mt-2 text-xs text-paipe-suave">Até 10 MB por arquivo. Quem estiver logado no Rumi consegue baixar; ' +
+    'o arquivo fica guardado na pasta do Rumi no Google Drive.</p>' : '';
+  if (!anexos.length) {
+    return '<section class="painel p-6 text-center text-sm text-paipe-suave"><p class="mb-3">Nenhum anexo neste card.</p>' + botaoAnexar + dica + '</section>';
+  }
   var grupos = {};
-  anexos.forEach(function (a) { var g = /^anexo do e-mail/.test(a.origem) ? 'Anexos de e-mails' : /^campo /.test(a.origem) ? a.origem.replace(/^campo /, '') : a.origem === 'link encontrado no card' ? 'Arquivos citados nos campos' : 'Anexos do card'; (grupos[g] = grupos[g] || []).push(a); });
-  return '<section class="painel p-4"><div class="mb-3 flex items-center gap-2"><h3 class="flex-1 text-sm font-semibold">Anexos (' + anexos.length + ')</h3>' +
-    (base && pasta ? '<a class="botao px-2 py-1" target="_blank" rel="noopener" href="' + esc(pasta) + '">Abrir a pasta do card no OneDrive</a>' : '') + '</div>' +
-    pfAvisoBase(base) +
+  anexos.forEach(function (a) {
+    var g = a.noRumi ? 'Anexados no Rumi' : /^anexo do e-mail/.test(a.origem) ? 'Anexos de e-mails' : /^campo /.test(a.origem) ? a.origem.replace(/^campo /, '') :
+      a.origem === 'link encontrado no card' ? 'Arquivos citados nos campos' : 'Anexos do card';
+    (grupos[g] = grupos[g] || []).push(a);
+  });
+  var temDoOneDrive = anexos.some(function (a) { return !a.noRumi; });
+  return '<section class="painel p-4"><div class="mb-1 flex flex-wrap items-center gap-2"><h3 class="flex-1 text-sm font-semibold">Anexos (' + anexos.length + ')</h3>' +
+    (base && pasta && temDoOneDrive ? '<a class="botao px-2 py-1" target="_blank" rel="noopener" href="' + esc(pasta) + '">Abrir a pasta do card no OneDrive</a>' : '') +
+    botaoAnexar + '</div>' + dica + '<div class="mt-3"></div>' +
+    (temDoOneDrive ? pfAvisoBase(base) : '') +
     Object.keys(grupos).map(function (g) {
       return '<p class="mb-1 mt-3 text-xs font-semibold uppercase tracking-wide text-paipe-suave">' + esc(g) + '</p><ul class="space-y-1.5">' +
         grupos[g].map(function (a) {
           return '<li class="flex items-center gap-2 rounded-md bg-slate-50 px-3 py-2 text-sm">' + icone('anexo', 14) +
-            '<span class="flex-1 truncate" title="' + esc(a.nome) + '">' + esc(a.nome) + '</span>' +
+            '<span class="min-w-0 flex-1"><span class="block truncate" title="' + esc(a.nome) + '">' + esc(a.nome) + '</span>' +
+              (a.noRumi ? '<span class="block truncate text-[11px] text-paipe-suave">' + esc(a.origem) + (a.criadoEm ? ' · ' + dataHora(a.criadoEm) : '') + '</span>' : '') + '</span>' +
             '<span class="text-xs tabular-nums text-paipe-suave">' + pfTamanho(a.tamanho) + '</span>' +
-            (a.url ? '<a class="botao px-2 py-1" target="_blank" rel="noopener" href="' + esc(a.url) + '">abrir</a>' : '') + '</li>';
+            (a.noRumi ? '<button class="botao px-2 py-1" onclick="pfBaixarArquivo(\'' + esc(a.id) + '\')">' + icone('baixar', 13) + ' baixar</button>' +
+                (opc.podeEditar ? '<button class="rounded p-1 text-red-600 hover:bg-red-50" title="Excluir este anexo" onclick="pfExcluirAnexo(\'' + esc(a.id) + '\')">' + icone('lixeira', 14) + '</button>' : '')
+              : (a.url ? '<a class="botao px-2 py-1" target="_blank" rel="noopener" href="' + esc(a.url) + '">abrir</a>' : '')) + '</li>';
         }).join('') + '</ul>';
     }).join('') + '</section>';
+}
+
+var PF_ANEXO_MAX = 10 * 1024 * 1024;
+
+function rumiLerArquivo(arquivo) {
+  return new Promise(function (ok, falha) {
+    var leitor = new FileReader();
+    leitor.onload = function () { ok(String(leitor.result).replace(/^data:[^,]*,/, '')); };
+    leitor.onerror = function () { falha(new Error('Não consegui ler o arquivo neste computador.')); };
+    leitor.readAsDataURL(arquivo);
+  });
+}
+
+/** Depois de anexar ou excluir um anexo: recarrega o card aberto, sem sair de onde a pessoa está. */
+/* Não usa as recargas comuns (que zeram a edição): quem estava preenchendo campos
+   ou escrevendo um comentário e anexou um arquivo no meio não perde o que digitou. */
+function rumiRecarregarCardAberto() {
+  var guardados = {};
+  ['pfNovoComentario', 'novoComentario'].forEach(function (id) {
+    var t = document.getElementById(id);
+    if (t && t.value) guardados[id] = t.value;
+  });
+  var devolver = function () {
+    Object.keys(guardados).forEach(function (id) { var t = document.getElementById(id); if (t) t.value = guardados[id]; });
+  };
+  var falhou = function (e) { aviso(e.message, 'erro'); };
+  if (E.pfCard) {
+    var cod = E.pfCard.codigo;
+    return chamar('api_pipefyCard', cod).then(function (d) {
+      if (!E.pfCard || E.pfCard.codigo !== cod) return;
+      E.pfCard.dados = d;
+      rumiMantendoRolagem(desenharCardPipefy);
+      devolver();
+    }).catch(falhou);
+  }
+  if (E.cardAberto) {
+    var aberto = E.cardAberto;
+    return chamar('api_desvio', aberto).then(function (d) {
+      if (E.cardAberto !== aberto) return;
+      E.detalhe = d;
+      // com uma ação sendo escrita, a tela não é redesenhada: o anexo aparece na próxima abertura
+      var editor = document.getElementById('editorAcao');
+      if (editor && editor.innerHTML) return;
+      rumiMantendoRolagem(desenharDetalhe);
+      devolver();
+    }).catch(falhou);
+  }
+}
+
+/** Envia os arquivos escolhidos, um de cada vez. */
+function pfAnexar(entrada, codigo) {
+  var arquivos = Array.prototype.slice.call(entrada.files || []);
+  entrada.value = '';
+  if (!arquivos.length) return;
+  var grandes = arquivos.filter(function (a) { return a.size > PF_ANEXO_MAX; });
+  var vazios = arquivos.filter(function (a) { return a.size === 0; });
+  if (grandes.length) aviso('Passou de 10 MB e não foi enviado: ' + grandes.map(function (a) { return a.name; }).join(', ') + '.', 'erro');
+  if (vazios.length) aviso('Arquivo vazio, não foi enviado: ' + vazios.map(function (a) { return a.name; }).join(', ') + '.', 'erro');
+  arquivos = arquivos.filter(function (a) { return a.size > 0 && a.size <= PF_ANEXO_MAX; });
+  if (!arquivos.length) return;
+  var total = arquivos.length, enviados = [], erros = [];
+  window.RUMI_ENVIANDO_ARQUIVO = true;
+  ocupado(true);
+  aviso('Enviando ' + total + ' arquivo(s)… aguarde antes de fechar o card.');
+  var proximo = function () {
+    var a = arquivos.shift();
+    if (!a) {
+      window.RUMI_ENVIANDO_ARQUIVO = false;
+      ocupado(false);
+      if (enviados.length) aviso(enviados.length === 1 ? 'Arquivo anexado: ' + enviados[0] + '.' : enviados.length + ' arquivos anexados.', 'ok');
+      erros.forEach(function (m) { aviso(m, 'erro'); });
+      if (enviados.length) rumiRecarregarCardAberto();
+      return;
+    }
+    rumiLerArquivo(a)
+      .then(function (b64) { return chamar('api_anexarArquivo', codigo, a.name, a.type || '', b64); })
+      .then(function () { enviados.push(a.name); }, function (e) { erros.push('Não foi anexado "' + a.name + '": ' + e.message); })
+      .then(function () { ocupado(true); proximo(); });
+  };
+  proximo();
+}
+
+function pfBaixarArquivo(id) {
+  ocupado(true);
+  chamar('api_baixarArquivo', id)
+    .then(function (r) {
+      ocupado(false);
+      var bin = atob(r.base64), n = bin.length, bytes = new Uint8Array(n);
+      for (var i = 0; i < n; i++) bytes[i] = bin.charCodeAt(i);
+      var url = URL.createObjectURL(new Blob([bytes], { type: r.tipo || 'application/octet-stream' }));
+      var link = document.createElement('a');
+      link.href = url; link.download = r.nome || 'arquivo';
+      document.body.appendChild(link); link.click(); link.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+      aviso('Arquivo baixado: ' + r.nome + '. Veja na pasta de downloads.', 'ok');
+    })
+    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+}
+
+function pfExcluirAnexo(id) {
+  if (!confirm('Excluir este anexo do card?\n\nFica registrado quem excluiu. O arquivo vai para a lixeira do Google Drive do Rumi por 30 dias.')) return;
+  ocupado(true);
+  chamar('api_excluirAnexo', id)
+    .then(function () { ocupado(false); aviso('Anexo excluído.', 'ok'); return rumiRecarregarCardAberto(); })
+    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
 }
 
 function pfAbaHistorico(d) {
@@ -1628,9 +1753,9 @@ function abaInteracoes(d) {
       '<div class="mt-3"><textarea class="campo" rows="3" id="novoComentario" placeholder="Escreva um comentário…"></textarea>' +
       '<button class="botao-primario mt-2" onclick="comentar()">Comentar</button></div>' : '') +
     '</section>' +
-    (d.anexos.length ? pfAbaAnexos(d.anexos.map(function (a) {
-      return { nome: a.nome, url: a.url, tamanho: a.tamanho, origem: a.origem || 'anexo do card' };
-    }), base, '') : '') +
+    pfAbaAnexos(d.anexos.map(function (a) {
+      return { id: a.id, nome: a.nome, url: a.url, tamanho: a.tamanho, origem: a.origem || 'anexo do card', noRumi: !!a.noRumi, criadoEm: a.criadoEm };
+    }), base, '', { codigo: d.campos.codigo, podeEditar: podeEditar }) +
     secaoEmailsDesvio(d);
 }
 
@@ -1775,6 +1900,8 @@ function rumiAlteracoesPendentes() {
 
 /** Fecha a janela (nome = função que fecha), perguntando antes se há algo não salvo. */
 function rumiFecharJanela(nome) {
+  if (window.RUMI_ENVIANDO_ARQUIVO &&
+      !confirm('Ainda há arquivo sendo enviado para este card.\n\nFechar mesmo assim? O envio em andamento pode não ser concluído.')) return;
   if (rumiAlteracoesPendentes() &&
       !confirm('Você tem alterações que ainda não foram salvas.\n\nFechar mesmo assim e perder o que digitou?')) return;
   if (typeof window[nome] === 'function') window[nome]();
@@ -1956,7 +2083,7 @@ function restaurarLixeira(id) {
  */
 var RUMI_LEITURAS = ['api_meta', 'api_quadro', 'api_lista', 'api_kpi', 'api_acoes', 'api_relatorios',
   'api_pipefyPipes', 'api_pipefyCards', 'api_pipefyCard', 'api_desvio'];
-var RUMI_ESCRITA = /salvar|mover|criar|comentar|excluir|restaurar|definir|revogar|trocar|marcar|importar|enviar|verificar|login|cadastro|senha/i;
+var RUMI_ESCRITA = /salvar|mover|criar|comentar|excluir|restaurar|anexar|definir|revogar|trocar|marcar|importar|enviar|verificar|login|cadastro|senha/i;
 var RUMI_FRESCO_MS = 15000;
 var rumiMemoria = {};
 var rumiChamarRede = chamar;
@@ -2046,7 +2173,10 @@ chamar = function (nome) {
   if (RUMI_ESCRITA.test(nome)) {
     // dois cliques seguidos no mesmo botão (o servidor leva alguns segundos)
     // não gravam duas vezes: o segundo pega carona no pedido que já saiu
-    var igual = JSON.stringify(args);
+    // (arquivo: compara por card, nome e tamanho, sem montar uma chave com o conteúdo inteiro)
+    var igual = nome === 'api_anexarArquivo'
+      ? nome + '|' + args[1] + '|' + args[2] + '|' + String(args[4] || '').length
+      : JSON.stringify(args);
     if (rumiGravando[igual]) return rumiGravando[igual];
     rumiLimparMemoria();
     var pedido = rumiChamarRede.apply(null, args);
