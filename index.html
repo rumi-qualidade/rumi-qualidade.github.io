@@ -1,0 +1,3511 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Gerenciamento dos Desvios</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%93%8B%3C/text%3E%3C/svg%3E" />
+
+    <!-- ===================================================================
+         A ÚNICA LINHA QUE VOCÊ PRECISA EDITAR
+
+         Entre as aspas, cole a URL do App da Web do Apps Script.
+         Ela termina em /exec e é obtida em:
+         Apps Script > Implantar > Nova implantação > App da Web.
+         ================================================================== -->
+    <script>
+      window.RUMI_CONFIG = {
+        api: 'https://script.google.com/macros/s/AKfycbxIqvMm_aEk3Y2oZtZ2NUCp-B91wMrFXWItu5RuwqZgrl6hT4mXYSgUBEJRvEGVQXpgpg/exec'
+      };
+    </script>
+
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          paipe: {
+            azul: '#1e40af',
+            roxo: '#6b46c1',
+            fundo: '#f5f6f8',
+            borda: '#e3e6eb',
+            texto: '#1f2937',
+            suave: '#6b7280'
+          }
+        },
+        boxShadow: {
+          card: '0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.1)',
+          cardHover: '0 4px 10px rgba(16,24,40,.12)'
+        }
+      }
+    }
+  };
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style type="text/tailwindcss">
+  html, body { height: 100%; }
+  body {
+    @apply bg-paipe-fundo text-paipe-texto antialiased;
+    font-family: Inter, 'Segoe UI', system-ui, sans-serif;
+    margin: 0;
+  }
+  .rolagem::-webkit-scrollbar { width: 8px; height: 8px; }
+  .rolagem::-webkit-scrollbar-thumb { @apply rounded-full bg-slate-300; }
+  .rolagem::-webkit-scrollbar-thumb:hover { @apply bg-slate-400; }
+  .rolagem::-webkit-scrollbar-track { background: transparent; }
+
+  .aba {
+    @apply relative cursor-pointer px-4 py-3 text-sm font-medium text-paipe-suave transition-colors hover:text-paipe-texto;
+  }
+  .aba-ativa { @apply text-paipe-texto; }
+  .aba-ativa::after {
+    content: '';
+    @apply absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-paipe-azul;
+  }
+  .botao {
+    @apply inline-flex cursor-pointer items-center gap-2 rounded-md border border-paipe-borda bg-white px-3 py-1.5
+      text-sm font-medium text-paipe-texto transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .botao-primario {
+    @apply inline-flex cursor-pointer items-center gap-2 rounded-md bg-paipe-azul px-3.5 py-2 text-sm font-semibold
+      text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .itemMenu {
+    @apply flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-left text-sm
+      font-medium text-paipe-texto transition hover:bg-slate-100;
+  }
+  .campo {
+    @apply w-full rounded-md border border-paipe-borda bg-white px-3 py-2 text-sm outline-none transition
+      focus:border-paipe-azul focus:ring-2 focus:ring-blue-100;
+  }
+  .rotulo { @apply mb-1 block text-xs font-semibold uppercase tracking-wide text-paipe-suave; }
+  .pilula { @apply inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-semibold leading-4; }
+  .painel { @apply rounded-lg border border-paipe-borda bg-white shadow-card; }
+  .card-desvio { @apply cursor-pointer rounded-lg border border-paipe-borda bg-white p-3 shadow-card transition hover:shadow-cardHover; }
+  .tabela { @apply w-full text-sm; }
+  .tabela thead th { @apply border-b border-paipe-borda bg-slate-50 px-3 py-2 text-left text-xs font-semibold uppercase text-paipe-suave; }
+  .tabela tbody td { @apply border-b border-slate-100 px-3 py-2; }
+  .tabela tbody tr:hover { @apply bg-slate-50; }
+</style>
+
+  </head>
+  <body>
+    <div id="raiz" class="flex min-h-screen flex-col">
+      <div class="grid flex-1 place-items-center">
+        <div class="text-center">
+          <p class="text-3xl font-bold lowercase tracking-tight text-paipe-roxo">rumi</p>
+          <p class="mt-2 text-sm text-paipe-suave">Carregando…</p>
+        </div>
+      </div>
+    </div>
+    <div id="camada"></div>
+    <div id="avisos" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2"></div>
+
+    <script>
+/* ===========================================================================
+ * Gerado por paipe-gas/ferramentas/gerar_site.js.
+ * NÃO EDITE À MÃO (fora da configuração acima): altere o projeto do Apps
+ * Script e gere de novo.
+ * ======================================================================== */
+
+/* ===========================================================================
+ *  RUMI — interface do Web App
+ * ===========================================================================
+ *  JavaScript puro. Toda conversa com o servidor passa por `chamar`, que
+ *  devolve uma Promise. Na planilha, ela usa o Apps Script direto; no site
+ *  publicado, a mesma função fala com a API JSON.
+ * ======================================================================== */
+
+// ----------------------------- ponte com o servidor ------------------------
+
+
+/* ---------------------------------------------------------------------------
+ * Ponte com a API do Apps Script.
+ *
+ * O corpo vai como "text/plain" de propósito: assim o navegador trata a
+ * chamada como requisição simples e não manda o OPTIONS de verificação prévia,
+ * que o Apps Script não sabe responder. O conteúdo continua sendo JSON.
+ * ------------------------------------------------------------------------ */
+
+var CHAVE_TOKEN = 'paipe.sessao';
+var CHAVE_VISTO = 'paipe.sessao.visto';
+
+/*
+ * Onde fica o token, e por quê.
+ *
+ * O ideal seria um cookie HttpOnly, que o JavaScript da página não consegue
+ * ler. Não é possível aqui: o site está em um domínio (github.io) e a API em
+ * outro (script.google.com), e o Apps Script não define cookies para
+ * terceiros. Então o token fica no armazenamento do navegador, e as defesas
+ * são outras:
+ *
+ *   • todo texto que vai para a tela passa por esc() — sem injeção de script,
+ *     não há de onde ler o token;
+ *   • o servidor confere a situação do usuário a cada chamada, então um token
+ *     roubado morre assim que o acesso é bloqueado ou a sessão revogada
+ *     (Gerenciar > Usuários > Encerrar sessões);
+ *   • a sessão vence em 12 horas no servidor, e aqui, por inatividade, em
+ *     IDLE_MINUTOS — computador deixado aberto não fica logado para sempre.
+ */
+var IDLE_MINUTOS = 30;
+
+function enderecoApi() {
+  return (window.RUMI_CONFIG && window.RUMI_CONFIG.api) || '';
+}
+
+function tokenAtual() {
+  try {
+    var t = localStorage.getItem(CHAVE_TOKEN) || '';
+    if (!t) return '';
+    var visto = Number(localStorage.getItem(CHAVE_VISTO) || 0);
+    if (visto && Date.now() - visto > IDLE_MINUTOS * 60000) {
+      guardarToken(null);
+      return '';
+    }
+    return t;
+  } catch (e) {
+    return '';
+  }
+}
+
+function guardarToken(t) {
+  try {
+    if (t) {
+      localStorage.setItem(CHAVE_TOKEN, t);
+      localStorage.setItem(CHAVE_VISTO, String(Date.now()));
+    } else {
+      localStorage.removeItem(CHAVE_TOKEN);
+      localStorage.removeItem(CHAVE_VISTO);
+      if (typeof rumiLimparMemoria === 'function') rumiLimparMemoria();
+    }
+  } catch (e) {}
+}
+
+/** Marca atividade, para a contagem de inatividade recomeçar. */
+function marcarAtividade() {
+  try { localStorage.setItem(CHAVE_VISTO, String(Date.now())); } catch (e) {}
+}
+
+/** Nome da função do projeto -> nomes dos argumentos, na ordem. */
+var ARGUMENTOS_API = {
+  api_meta: [], api_notificacoes: [], api_relatorios: [], api_usuarios: [],
+  api_lacunas: [], api_verificarPrazos: [], api_formularioPublico: [],
+  api_quadro: ['filtros', 'porFase'],
+  api_colunaKanban: ['fase', 'filtros', 'pular', 'quantos'],
+  api_lista: ['filtros', 'pagina', 'tamanho', 'ordem'],
+  api_desvio: ['codigo'],
+  api_salvarDesvio: ['codigo', 'alteracoes'],
+  api_criarDesvio: ['dados'],
+  api_moverFase: ['codigo', 'fase', 'justificativa'],
+  api_comentar: ['codigo', 'texto'],
+  api_acoes: ['filtros'],
+  api_salvarAcao: ['codigo', 'dados'],
+  api_excluirAcao: ['codigo', 'seq'],
+  api_kpi: ['filtros'],
+  api_responsaveis: ['filtros'],
+  api_relatorio: ['chave', 'filtros', 'limite'],
+  api_exportarRelatorio: ['chave', 'filtros'],
+  api_marcarLida: ['id'],
+  api_salvarUsuario: ['dados'],
+  api_definirSenhaDe: ['email', 'senha'],
+  api_revogarSessoes: ['email'],
+  api_salvarFase: ['nome', 'dados'],
+  api_auditoria: ['pagina', 'tamanho'],
+  api_enviarFormularioPublico: ['dados'],
+  api_trocarSenha: ['senhaAtual', 'senhaNova'],
+  api_login: ['email', 'senha'],
+  api_pipefyPipes: [], api_pipefyCards: ['pipe'], api_pipefyCard: ['codigo'],
+  api_pipefyComentar: ['codigo', 'texto'], api_pipefyMover: ['codigo', 'fase'],
+  api_pipefySalvarCampos: ['codigo', 'alteracoes'], api_pipefyCriarCard: ['pipe', 'titulo'],
+  api_salvarBaseAnexos: ['url'], api_nomesUsuarios: []
+};
+
+function enviarApi(acao, argumentos) {
+  var endereco = enderecoApi();
+  if (!endereco || endereco.indexOf('http') !== 0) {
+    return Promise.reject(new Error('O endereço da API não foi configurado. Edite o arquivo config.js.'));
+  }
+  var token = tokenAtual();
+  if (token) marcarAtividade();
+  return fetch(endereco, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    redirect: 'follow',
+    body: JSON.stringify({ acao: acao, argumentos: argumentos || {}, token: token })
+  })
+    .catch(function () { throw new Error('Sem conexão com o servidor. Confira a sua internet e tente de novo.'); })
+    .then(function (r) { return r.text(); })
+    .then(function (texto) {
+      var resposta;
+      try {
+        resposta = JSON.parse(texto);
+      } catch (e) {
+        throw new Error('O servidor não respondeu direito agora. Espere alguns segundos e tente de novo.');
+      }
+      if (!resposta.ok) {
+        if (resposta.sessaoInvalida) {
+          guardarToken(null);
+          if (typeof mostrarLogin === 'function') mostrarLogin('Sua sessão expirou. Entre de novo.');
+        }
+        if (resposta.precisaTrocarSenha && typeof mostrarTrocaSenha === 'function' && !document.getElementById('tsBotao')) {
+          mostrarTrocaSenha(true);
+        }
+        throw new Error(resposta.erro || 'Não foi possível concluir a operação.');
+      }
+      return resposta.dados;
+    });
+}
+
+function chamar(nome) {
+  var args = Array.prototype.slice.call(arguments, 1);
+
+  // o formulário público é a mesma página, na rota #formulario
+  if (nome === 'api_linkFormulario') {
+    return Promise.resolve({ url: location.href.split('#')[0] + '#formulario', implantado: true });
+  }
+
+  var nomes = ARGUMENTOS_API[nome];
+  if (!nomes) return Promise.reject(new Error('Ação não mapeada no site: ' + nome));
+  var argumentos = {};
+  for (var i = 0; i < nomes.length; i++) {
+    if (args[i] !== undefined) argumentos[nomes[i]] = args[i];
+  }
+  return enviarApi(nome.replace(/^api_/, ''), argumentos);
+}
+
+
+// --------------------------------- estado ----------------------------------
+
+var E = {
+  meta: null,
+  aba: 'inicio',
+  busca: '',
+  filtros: {},
+  filtrosAbertos: false,
+  quadro: null,
+  lista: null,
+  listaPagina: 1,
+  listaOrdem: 'recentes',
+  kpi: null,
+  acoes: null,
+  acoesFiltro: { situacao: 'ATRASADAS', pagina: 1 },
+  relatorios: null,
+  relatorioAtual: null,
+  relatorioDados: null,
+  notificacoes: [],
+  cardAberto: null,
+  detalhe: null,
+  detalheAba: 'inicial',
+  editando: false,
+  rascunho: {},
+  gerenciarSecao: 'usuarios',
+  menuConta: false,
+  senhaGerada: null,
+  carregando: false
+};
+
+var ABAS = [
+  { id: 'mapa', rotulo: 'Mapa' },
+  { id: 'fluxo', rotulo: 'Fluxo' },
+  { id: 'kanban', rotulo: 'Kanban' },
+  { id: 'lista', rotulo: 'Lista' },
+  { id: 'relatorios', rotulo: 'Relatórios' },
+  { id: 'formulario', rotulo: 'Formulário' },
+  { id: 'alertas', rotulo: 'Alertas' },
+  { id: 'paineis', rotulo: 'Painéis' },
+  { id: 'aprendizado', rotulo: 'Learning Center' }
+];
+
+// ------------------------------- utilidades --------------------------------
+
+function esc(v) {
+  if (v === null || v === undefined) return '';
+  return String(v).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+function el(id) { return document.getElementById(id); }
+
+/* ---------------------------------------------------------------------------
+ * Datas: guardadas sempre em UTC (texto ISO), exibidas conforme o caso.
+ *
+ *   dataCurta  -> campos que são só data (ocorrido em, prazo, vencimento).
+ *                 O Pipefy exportou "2024-03-15", que virou meia-noite UTC.
+ *                 Mostrar isso no fuso de Brasília daria 14/03 — um dia a
+ *                 menos. Por isso estes ficam em UTC: não têm hora nenhuma.
+ *
+ *   dataHora   -> instantes de verdade (criado em, último acesso, auditoria,
+ *                 comentários). Aqui a hora importa, então aparece no fuso da
+ *                 unidade (FUSO_EXIBICAO), não em UTC.
+ * ------------------------------------------------------------------------ */
+
+var FUSO_EXIBICAO = 'America/Sao_Paulo';
+
+/** Date válido ou null — nunca estoura com texto que não é data. */
+function paraData(v) {
+  if (v === null || v === undefined || v === '') return null;
+  var d = v instanceof Date ? v : new Date(v);
+  return isNaN(d.getTime()) ? null : d;
+}
+
+/** Texto ISO para mandar ao servidor; '' quando a entrada não é data. */
+function paraIso(v) {
+  var d = paraData(v);
+  return d ? d.toISOString() : '';
+}
+
+function dataCurta(v) {
+  var d = paraData(v);
+  if (!d) return '—';
+  return d.toLocaleDateString('pt-BR', { timeZone: 'UTC' });
+}
+
+function dataHora(v) {
+  var d = paraData(v);
+  if (!d) return '—';
+  return d.toLocaleString('pt-BR', {
+    timeZone: FUSO_EXIBICAO, day: '2-digit', month: '2-digit', year: 'numeric',
+    hour: '2-digit', minute: '2-digit'
+  });
+}
+
+var MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
+function seloVencimento(v) {
+  var d = paraData(v);
+  if (!d) return '';
+  return 'Venc ' + MESES[d.getUTCMonth()] + ', ' + d.getUTCDate();
+}
+
+function distancia(v) {
+  var d = paraData(v);
+  if (!d) return '';
+  var dif = Math.round((Date.now() - d.getTime()) / 86400000);
+  if (dif === 0) return 'hoje';
+  var n = Math.abs(dif);
+  if (n < 30) return (dif > 0 ? 'há ' : 'em ') + n + ' dia' + (n > 1 ? 's' : '');
+  var m = Math.round(n / 30);
+  if (m < 12) return (dif > 0 ? 'há ' : 'em ') + m + (m > 1 ? ' meses' : ' mês');
+  var a = Math.round(n / 365);
+  return (dif > 0 ? 'há ' : 'em ') + a + ' ano' + (a > 1 ? 's' : '');
+}
+
+function num(v, casas) {
+  if (v === null || v === undefined || isNaN(v)) return '—';
+  return Number(v).toLocaleString('pt-BR', {
+    minimumFractionDigits: casas || 0, maximumFractionDigits: casas || 0
+  });
+}
+
+function pct(v) { return v === null || v === undefined ? '—' : Number(v).toFixed(1) + '%'; }
+
+/** Mistura a cor da fase com branco, para o fundo das pílulas. */
+function corClara(hex) {
+  return hex + '1a';
+}
+
+function aviso(texto, tipo) {
+  var caixa = el('avisos');
+  var div = document.createElement('div');
+  div.className = 'rounded-md px-4 py-2.5 text-sm shadow-cardHover ' +
+    (tipo === 'erro' ? 'bg-red-600 text-white' : tipo === 'ok' ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-white');
+  div.textContent = texto;
+  caixa.appendChild(div);
+  setTimeout(function () { div.remove(); }, tipo === 'erro' ? 9000 : 4000);
+}
+
+function ocupado(v) {
+  E.carregando = v;
+  document.body.style.cursor = v ? 'progress' : '';
+}
+
+/** Ícones em SVG, só os usados pela tela. */
+var ICONES = {
+  relogio: 'M12 6v6l4 2M12 22a10 10 0 1 1 0-20 10 10 0 0 1 0 20Z',
+  calendario: 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z',
+  usuario: 'M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z',
+  alerta: 'm10.3 3.9-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3.1l-8-14a2 2 0 0 0-3.4 0ZM12 9v4M12 17h.01',
+  anexo: 'm21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.9-2.9l8.5-8.5',
+  email: 'M22 6 12 13 2 6M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z',
+  check: 'm9 12 2 2 4-4M12 22a10 10 0 1 1 0-20 10 10 0 0 1 0 20Z',
+  atualizar: 'M3 2v6h6M21 22v-6h-6M3.5 9a9 9 0 0 1 14.9-3.4L21 8M21 15a9 9 0 0 1-14.9 3.4L3 16',
+  busca: 'M21 21l-4.3-4.3M11 19a8 8 0 1 1 0-16 8 8 0 0 1 0 16Z',
+  filtro: 'M22 3H2l8 9.5V19l4 2v-8.5L22 3Z',
+  mais: 'M12 5v14M5 12h14',
+  seta: 'M5 12h14M12 5l7 7-7 7',
+  fechar: 'M18 6 6 18M6 6l12 12',
+  lapis: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5Z',
+  lixeira: 'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6',
+  baixar: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3',
+  sino: 'M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0',
+  engrenagem: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.14.63.67 1.1 1.31 1.1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z',
+  compartilhar: 'M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13',
+  fluxo: 'M3 3h6v6H3zM15 15h6v6h-6zM9 6h6a3 3 0 0 1 3 3v6'
+};
+
+function icone(nome, tamanho, classe) {
+  var d = ICONES[nome] || '';
+  return '<svg viewBox="0 0 24 24" width="' + (tamanho || 16) + '" height="' + (tamanho || 16) +
+    '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"' +
+    ' class="' + (classe || '') + '" style="display:inline-block;vertical-align:-2px"><path d="' + d + '"/></svg>';
+}
+
+// ============================ LAYOUT PRINCIPAL ==============================
+
+function iniciais(nome) {
+  return String(nome || '?').split(/[\s@.]+/).slice(0, 2).map(function (p) { return p[0] || ''; }).join('').toUpperCase();
+}
+
+/*
+ * Menu da conta, no avatar. Reúne o que é da PESSOA (quem sou, trocar senha,
+ * sair); o que é do SISTEMA fica em Gerenciar. A tampa invisível por baixo
+ * fecha o menu no clique fora, sem precisar de ouvinte global.
+ */
+function menuConta(u) {
+  var itens = itensMenuConta(u);
+  return '<div class="relative">' +
+    // com o menu aberto o avatar sobe acima da tampa, para o próprio
+    // clique no avatar fechar o menu em vez de ser barrado por ela
+    '<button onclick="alternarMenuConta()" title="Sua conta" ' +
+      'class="relative ' + (E.menuConta ? 'z-50 ' : '') +
+      'grid h-8 w-8 place-items-center rounded-full bg-paipe-roxo text-xs font-bold text-white ring-offset-2 hover:ring-2 hover:ring-paipe-roxo">' +
+      esc(iniciais(u.nome)) + '</button>' +
+    (E.menuConta ?
+      '<div class="fixed inset-0 z-40" onclick="alternarMenuConta()"></div>' +
+      '<div class="absolute right-0 z-50 mt-2 w-64 rounded-lg border border-paipe-borda bg-white p-1 shadow-cardHover">' +
+        '<div class="border-b border-paipe-borda px-3 py-2.5">' +
+          '<p class="truncate text-sm font-semibold">' + esc(u.nome || '—') + '</p>' +
+          '<p class="truncate text-xs text-paipe-suave">' + esc(u.email || 'conta do Google') + '</p>' +
+          '<p class="mt-1.5 inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600">' + esc(u.papel) + '</p>' +
+        '</div>' +
+        itens +
+        (['ADMIN', 'GESTOR'].indexOf(u.papel) >= 0 ?
+          '<button class="itemMenu" onclick="alternarMenuConta();irPara(\'gerenciar\')">' + icone('engrenagem', 15) + ' Gerenciar o sistema</button>' : '') +
+      '</div>' : '') +
+    '</div>';
+}
+
+/**
+ * Itens de sessão do menu. Na planilha quem autentica é a conta Google, então
+ * não há senha nem logout para oferecer; o site publicado substitui esta
+ * função para acrescentar "Trocar senha" e "Sair".
+ */
+function itensMenuConta(u) {
+  return '';
+}
+
+function alternarMenuConta() {
+  E.menuConta = !E.menuConta;
+  desenhar();
+}
+
+function desenhar() {
+  var u = (E.meta && E.meta.usuario) || { nome: '', papel: 'LEITOR', podeEditar: false };
+  var naoLidas = E.notificacoes.filter(function (n) { return !n.lida; }).length;
+
+  var html =
+    '<header class="z-30 border-b border-paipe-borda bg-white">' +
+      '<div class="flex h-14 items-center gap-3 px-5">' +
+        '<button onclick="irPara(\'inicio\')" title="Início" class="text-2xl font-bold lowercase tracking-tight text-paipe-roxo">rumi</button>' +
+        '<div class="mx-2 flex items-center gap-2">' +
+          '<span class="grid h-7 w-7 place-items-center rounded-md bg-cyan-100 text-cyan-700">' + icone('fluxo', 16) + '</span>' +
+          '<h1 class="text-[15px] font-semibold">' + esc(tituloTopo()) + '</h1>' +
+        '</div>' +
+        '<div class="ml-auto flex items-center gap-3">' +
+          '<button class="relative rounded p-1.5 text-paipe-suave hover:bg-slate-100" onclick="irPara(\'alertas\')" title="Alertas e notificações">' +
+            icone('sino', 18) +
+            (naoLidas ? '<span class="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">' + (naoLidas > 99 ? '99+' : naoLidas) + '</span>' : '') +
+          '</button>' +
+          botaoNovoTopo(u) +
+          '<span class="text-xs font-semibold tracking-tight text-slate-500">dsm-firmenich</span>' +
+          menuConta(u) +
+        '</div>' +
+      '</div>' +
+
+      '<div class="flex items-center gap-1 px-5 pb-1' + (ehInicio() ? ' hidden' : '') + '">' +
+        // Só entra aqui o que leva a alguma tela. O Pipefy mostrava, ao lado
+        // de Pipe, mais quatro módulos (IA, automação, integração e conexão
+        // de serviços) que este sistema não tem. Rótulo que não clica em nada
+        // só promete função inexistente, então eles saíram da barra.
+        '<span class="inline-flex items-center gap-1.5 rounded-md border border-paipe-borda px-3 py-1.5 text-sm font-semibold">' + icone('fluxo', 15) + ' Pipe</span>' +
+        '<div class="ml-auto flex items-center gap-2">' +
+          (ehModoPipe() ? '' : '<button class="botao" onclick="irPara(\'formulario\')">' + icone('compartilhar', 15) + ' Compartilhar formulário</button>') +
+          '<button class="botao" onclick="irPara(\'gerenciar\')">' + icone('engrenagem', 15) + ' Gerenciar</button>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="flex items-center gap-1 border-t border-paipe-borda px-5' + (ehInicio() ? ' hidden' : '') + '">' +
+        abasTopo().map(function (a) {
+          return '<div class="aba ' + (E.aba === a.id ? 'aba-ativa' : '') + '" onclick="irPara(\'' + a.id + '\')">' + a.rotulo + '</div>';
+        }).join('') +
+        '<div class="ml-auto flex items-center gap-2 py-2">' +
+          (temBusca() ?
+            '<div class="relative">' +
+              '<span class="absolute left-2.5 top-2 text-paipe-suave">' + icone('busca', 15) + '</span>' +
+              '<input id="campoBusca" value="' + esc(ehModoPipe() ? E.pf.busca : E.busca) + '" placeholder="Procurar cards" ' +
+                'class="w-64 rounded-full border border-paipe-borda bg-white py-1.5 pl-8 pr-3 text-sm outline-none focus:border-paipe-azul" ' +
+                'oninput="aoBuscar(this.value)" />' +
+            '</div>' : '') +
+          (temFiltros() ?
+            '<button class="rounded p-1.5 hover:bg-slate-100 ' + (E.filtrosAbertos ? 'text-paipe-azul' : 'text-paipe-suave') + '" onclick="alternarFiltros()" title="Filtros">' + icone('filtro', 17) + '</button>' : '') +
+        '</div>' +
+      '</div>' +
+      (E.filtrosAbertos && temFiltros() ? (ehModoPipe() ? pfBarraFiltros() : barraFiltros()) : '') +
+    '</header>' +
+    '<main class="flex min-h-0 flex-1 flex-col">' + conteudo() + '</main>';
+
+  el('raiz').innerHTML = html;
+  if (E.aba === 'kanban') ligarArrastar();
+  if (E.aba === 'pipe') pfLigarArrastar();
+  if (E.aba === 'formulario') carregarFormulario();
+}
+
+function paramApp() {
+  return (E.meta && E.meta.parametros && E.meta.parametros['app.pipe']) || 'Gerenciamento dos Desvios - DSM (KPI)';
+}
+
+function temBusca() { return ['kanban', 'lista', 'relatorios', 'pipe', 'pipelista'].indexOf(E.aba) >= 0; }
+function temFiltros() { return ['kanban', 'lista', 'relatorios', 'paineis', 'pipe', 'pipelista'].indexOf(E.aba) >= 0; }
+
+function conteudo() {
+  switch (E.aba) {
+    case 'pipes': case 'inicio': return telaInicio();
+    case 'pipe': case 'pipelista': return telaPipe();
+    case 'kanban': return telaKanban();
+    case 'lista': return telaLista();
+    case 'relatorios': return telaRelatorios();
+    case 'paineis': return telaPaineis();
+    case 'formulario': return telaFormulario();
+    case 'alertas': return telaAlertas();
+    case 'mapa': return telaFluxo(true);
+    case 'fluxo': return telaFluxo(false);
+    case 'acoes': return telaAcoes();
+    case 'gerenciar': return telaGerenciar();
+    case 'aprendizado': return telaAprendizado();
+    default: return telaKanban();
+  }
+}
+
+// ------------------------------- navegação ---------------------------------
+
+function irPara(aba) {
+  E.aba = aba;
+  E.menuConta = false;
+  desenhar();
+  carregarAba();
+}
+
+function aoBuscar(v) {
+  if (ehModoPipe()) return pfBuscar(v);
+  E.busca = v;
+  clearTimeout(aoBuscar._t);
+  aoBuscar._t = setTimeout(function () { carregarAba(true); }, 450);
+}
+
+function alternarFiltros() {
+  E.filtrosAbertos = !E.filtrosAbertos;
+  desenhar();
+}
+
+function filtrosAtivos() {
+  var f = {};
+  Object.keys(E.filtros).forEach(function (k) { if (E.filtros[k]) f[k] = E.filtros[k]; });
+  if (E.busca && E.busca.trim()) f.q = E.busca.trim();
+  return f;
+}
+
+function definirFiltro(campo, valor) {
+  E.filtros[campo] = valor;
+  carregarAba(true);
+}
+
+function limparFiltros() {
+  E.filtros = {};
+  E.busca = '';
+  carregarAba(true);
+}
+
+function barraFiltros() {
+  var m = E.meta || {};
+  var sel = function (campo, rotulo, itens) {
+    return '<div><label class="rotulo">' + rotulo + '</label>' +
+      '<select class="campo w-48 py-1.5" onchange="definirFiltro(\'' + campo + '\', this.value)">' +
+      '<option value="">Todos</option>' +
+      (itens || []).map(function (i) {
+        var nome = i.nome !== undefined ? i.nome : i;
+        return '<option value="' + esc(nome) + '"' + (E.filtros[campo] === nome ? ' selected' : '') + '>' + esc(nome) + '</option>';
+      }).join('') +
+      '</select></div>';
+  };
+  var ativos = Object.keys(E.filtros).filter(function (k) { return E.filtros[k] && k !== 'campoData'; }).length;
+
+  return '<div class="flex flex-wrap items-end gap-3 border-t border-paipe-borda bg-slate-50 px-5 py-3">' +
+    sel('unidade', 'Unidade', m.unidades) +
+    sel('area', 'Área', m.areas) +
+    sel('setor', 'Setor', m.setores) +
+    sel('categoria', 'Categoria', m.categorias) +
+    sel('criticidade', 'Criticidade', m.criticidades) +
+    sel('etiqueta', 'Etiqueta', (m.etiquetas || []).map(function (e) { return { nome: e.nome }; })) +
+    '<div><label class="rotulo">Responsável</label>' +
+      '<input class="campo w-44 py-1.5" value="' + esc(E.filtros.responsavel || '') + '" placeholder="Nome" ' +
+      'onchange="definirFiltro(\'responsavel\', this.value)" /></div>' +
+    '<div><label class="rotulo">Situação</label>' +
+      '<select class="campo w-40 py-1.5" onchange="definirFiltro(\'situacao\', this.value)">' +
+      ['', 'ATRASADOS', 'NO_PRAZO', 'SEM_PRAZO'].map(function (v) {
+        var r = { '': 'Todas', ATRASADOS: 'Atrasados', NO_PRAZO: 'No prazo', SEM_PRAZO: 'Sem prazo' }[v];
+        return '<option value="' + v + '"' + (E.filtros.situacao === v ? ' selected' : '') + '>' + r + '</option>';
+      }).join('') + '</select></div>' +
+    '<div><label class="rotulo">Período por</label>' +
+      '<select class="campo w-44 py-1.5" onchange="definirFiltro(\'campoData\', this.value)">' +
+      [['ocorridoEm', 'Data da ocorrência'], ['criadoEm', 'Data de criação'], ['concluidoEm', 'Data de conclusão'], ['prazoFinalPlano', 'Prazo final do plano']]
+        .map(function (p) {
+          return '<option value="' + p[0] + '"' + ((E.filtros.campoData || 'ocorridoEm') === p[0] ? ' selected' : '') + '>' + p[1] + '</option>';
+        }).join('') + '</select></div>' +
+    '<div><label class="rotulo">De</label><input type="date" class="campo w-36 py-1.5" value="' + esc(E.filtros.de || '') + '" onchange="definirFiltro(\'de\', this.value)" /></div>' +
+    '<div><label class="rotulo">Até</label><input type="date" class="campo w-36 py-1.5" value="' + esc(E.filtros.ate || '') + '" onchange="definirFiltro(\'ate\', this.value)" /></div>' +
+    (ativos ? '<button class="botao" onclick="limparFiltros()">' + icone('fechar', 14) + ' Limpar (' + ativos + ')</button>' : '') +
+    '</div>';
+}
+
+// --------------------------- carregamento por aba --------------------------
+
+function carregarAba(recarregar) {
+  ocupado(true);
+  var p;
+  switch (E.aba) {
+    case 'kanban':
+      p = chamar('api_quadro', filtrosAtivos(), 25).then(function (r) { E.quadro = r; });
+      break;
+    case 'lista':
+      if (recarregar) E.listaPagina = 1;
+      p = chamar('api_lista', filtrosAtivos(), E.listaPagina, 50, E.listaOrdem).then(function (r) { E.lista = r; });
+      break;
+    case 'paineis':
+      p = chamar('api_kpi', filtrosAtivos()).then(function (r) { E.kpi = r; });
+      break;
+    case 'acoes':
+      p = chamar('api_acoes', Object.assign({}, E.acoesFiltro)).then(function (r) { E.acoes = r; });
+      break;
+    case 'relatorios':
+      p = E.relatorioAtual
+        ? chamar('api_relatorio', E.relatorioAtual, filtrosAtivos(), 500).then(function (r) { E.relatorioDados = r; })
+        : chamar('api_relatorios').then(function (r) { E.relatorios = r; });
+      break;
+    case 'alertas':
+      p = chamar('api_notificacoes').then(function (r) { E.notificacoes = r; });
+      break;
+    case 'gerenciar':
+      p = carregarGerenciar();
+      break;
+    case 'pipes':
+    case 'inicio':
+      p = carregarPipes(recarregar, true);
+      break;
+    case 'pipe':
+    case 'pipelista':
+      p = carregarPipes(recarregar);
+      break;
+    default:
+      p = Promise.resolve();
+  }
+  return p.then(function () {
+    ocupado(false);
+    desenhar();
+  }).catch(function (e) {
+    ocupado(false);
+    aviso(e.message, 'erro');
+    desenhar();
+  });
+}
+
+// ------------------------------- inicialização -----------------------------
+
+function iniciar() {
+  chamar('api_meta')
+    .then(function (meta) {
+      E.meta = meta;
+      return chamar('api_notificacoes').catch(function () { return []; });
+    })
+    .then(function (n) {
+      E.notificacoes = n || [];
+      window.RUMI_NA_SESSAO = true;
+      desenhar();
+      return carregarAba();
+    })
+    .catch(function (e) {
+      if (document.getElementById('loginBotao') || document.getElementById('tsBotao')) return;
+      el('raiz').innerHTML =
+        '<div class="grid min-h-screen place-items-center p-6"><div class="painel max-w-lg p-6 text-center">' +
+        '<p class="text-lg font-semibold text-red-600">Não foi possível abrir o Rumi</p>' +
+        '<p class="mt-2 text-sm text-paipe-suave">' + esc(e.message) + '</p>' +
+        '<button class="botao-primario mt-4" onclick="location.reload()">Tentar de novo</button>' +
+        '<p class="mt-4 text-xs text-paipe-suave">Confira a sua internet. Se continuar, avise a equipe de Qualidade.</p>' +
+        '</div></div>';
+    });
+}
+
+/* a entrada do site fica no fim deste arquivo */
+
+// ============================== TODOS OS PIPES ==============================
+// Módulo acrescentado na migração completa: os 9 pipes e as databases do
+// Pipefy, com todos os campos, comentários, e-mails, anexos e histórico.
+// Telas no mesmo jeito de usar do Pipefy: Início com os pipes em blocos,
+// quadro Kanban por fase e o card aberto em três colunas.
+
+E.pf = { pipes: null, base: '', atual: null, cards: null, cardsDe: null, visao: 'quadro', busca: '',
+  fase: '', situacao: '', resp: '', porFase: {}, pagina: 1 };
+E.pfCard = null;
+E.inicio = { aba: 'pipes', busca: '' };
+
+var PF_POR_COLUNA = 30;
+var PF_POR_PAGINA = 100;
+var PF_CORES = ['#ea580c', '#2563eb', '#0891b2', '#4f46e5', '#9333ea', '#7c3aed', '#16a34a', '#0d9488', '#db2777', '#ca8a04'];
+
+function pfNorm(s) {
+  return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+}
+
+function pfTamanho(b) {
+  b = Number(b);
+  if (!b) return '';
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b / 1024).toFixed(0) + ' KB';
+  return (b / 1048576).toFixed(1).replace('.', ',') + ' MB';
+}
+
+function pfPipeAtual() {
+  var l = (E.pf.pipes || []).filter(function (p) { return p.id === E.pf.atual; });
+  return l[0] || null;
+}
+
+function pfCorPipe(p) {
+  var i = (E.pf.pipes || []).indexOf(p);
+  return PF_CORES[(i < 0 ? 0 : i) % PF_CORES.length];
+}
+
+// ------------------------------------------------- topo (usado pelo desenhar)
+
+function ehModoPipe() { return E.aba === 'pipe' || E.aba === 'pipelista'; }
+function ehInicio() { return E.aba === 'inicio' || E.aba === 'pipes'; }
+
+function tituloTopo() {
+  if (ehInicio()) return 'Início';
+  if (ehModoPipe()) { var p = pfPipeAtual(); return p ? p.nome : 'Pipe'; }
+  return paramApp();
+}
+
+function abasTopo() {
+  if (ehInicio()) return [];
+  if (ehModoPipe()) {
+    var p = pfPipeAtual();
+    return p && p.tipo === 'database' ? [{ id: 'pipelista', rotulo: 'Registros' }]
+      : [{ id: 'pipe', rotulo: 'Kanban' }, { id: 'pipelista', rotulo: 'Lista' }];
+  }
+  return ABAS;
+}
+
+function botaoNovoTopo(u) {
+  if (!u.podeEditar || ehInicio()) return '';
+  if (ehModoPipe()) {
+    var p = pfPipeAtual();
+    return p && p.tipo === 'pipe' ? '<button class="botao-primario" onclick="pfNovoCard()">' + icone('mais', 15) + ' Novo card</button>' : '';
+  }
+  return '<button class="botao-primario" onclick="abrirNovoDesvio()">' + icone('mais', 15) + ' Novo desvio</button>';
+}
+
+// ------------------------------------------------------------ carregamento
+
+function carregarPipes(recarregar, soLista) {
+  var p = (!E.pf.pipes || recarregar)
+    ? chamar('api_pipefyPipes').then(function (r) {
+        E.pf.pipes = r.pipes || [];
+        E.pf.base = r.baseAnexos || '';
+        if (!E.pf.atual && E.pf.pipes.length) E.pf.atual = E.pf.pipes[0].id;
+      })
+    : Promise.resolve();
+  return p.then(function () {
+    if (soLista) return;
+    if (E.pf.atual && (E.pf.cardsDe !== E.pf.atual || recarregar)) {
+      E.pf.cards = null;
+      return chamar('api_pipefyCards', E.pf.atual).then(function (c) {
+        E.pf.cards = c;
+        E.pf.cardsDe = E.pf.atual;
+      });
+    }
+  });
+}
+
+/** Abre um pipe a partir do Início (o de Desvios vai para o módulo completo). */
+function pfAbrirPipe(id) {
+  var p = (E.pf.pipes || []).filter(function (x) { return x.id === id; })[0];
+  if (!p) return;
+  if (p.desvios) { irPara('kanban'); return; }
+  if (E.pf.atual !== id) { E.pf.cards = null; E.pf.cardsDe = null; }
+  E.pf.atual = id;
+  E.pf.fase = ''; E.pf.situacao = ''; E.pf.resp = ''; E.pf.busca = ''; E.pf.porFase = {}; E.pf.pagina = 1;
+  E.filtrosAbertos = false;
+  irPara(p.tipo === 'database' ? 'pipelista' : 'pipe');
+}
+
+function pfFiltrados() {
+  var q = pfNorm(E.pf.busca).trim();
+  var resp = pfNorm(E.pf.resp).trim();
+  return (E.pf.cards || []).filter(function (c) {
+    if (E.pf.fase && c.fase !== E.pf.fase) return false;
+    if (E.pf.situacao && c.situacao !== E.pf.situacao) return false;
+    if (resp && pfNorm(c.responsaveis).indexOf(resp) < 0) return false;
+    if (q) {
+      var alvo = pfNorm(c.codigo + ' ' + c.titulo + ' ' + c.resumo + ' ' + c.responsaveis + ' ' + c.etiquetas + ' ' + c.criadoPor);
+      return q.split(/\s+/).every(function (t) { return alvo.indexOf(t) >= 0; });
+    }
+    return true;
+  });
+}
+
+// ------------------------------------------------------------------ Início
+
+function telaInicio() {
+  var pipes = E.pf.pipes;
+  if (!pipes) return vazio('Carregando…');
+  if (!pipes.length) {
+    return '<div class="grid flex-1 place-items-center p-10"><div class="painel max-w-xl p-6 text-center">' +
+      '<p class="text-lg font-semibold">Os pipes do Pipefy ainda não foram importados</p>' +
+      '<p class="mt-2 text-sm text-paipe-suave">No editor do Apps Script, execute a função <b>importarPipefyDoDrive</b>. Ela continua sozinha até o fim.</p></div></div>';
+  }
+  var u = E.meta.usuario;
+  var tipo = E.inicio.aba === 'databases' ? 'database' : 'pipe';
+  var q = pfNorm(E.inicio.busca).trim();
+  var lista = pipes.filter(function (p) { return p.tipo === tipo && (!q || pfNorm(p.nome).indexOf(q) >= 0); });
+  var abaIni = function (id, rotulo) {
+    return '<button onclick="inicioAba(\'' + id + '\')" class="aba ' + (E.inicio.aba === id ? 'aba-ativa' : '') + '">' + rotulo + '</button>';
+  };
+  return '<div class="rolagem min-h-0 flex-1 overflow-y-auto bg-white">' +
+    '<div class="mx-auto max-w-[1040px] px-6 py-8">' +
+      '<div class="flex flex-wrap items-center gap-3">' +
+        '<span class="grid h-9 w-9 place-items-center rounded-full bg-rose-100 text-xs font-bold text-rose-700">' + esc(iniciais(u.nome)) + '</span>' +
+        '<p class="flex-1 text-[15px]"><b>' + esc(u.nome || 'Olá') + '</b>, que bom ter você no Rumi!</p>' +
+        '<div class="relative"><span class="absolute left-2.5 top-2 text-paipe-suave">' + icone('busca', 15) + '</span>' +
+          '<input id="inicioBusca" value="' + esc(E.inicio.busca) + '" placeholder="Buscar pipes e databases" oninput="inicioBuscar(this.value)" ' +
+          'class="w-64 rounded-full border border-paipe-borda bg-white py-1.5 pl-8 pr-3 text-sm outline-none focus:border-paipe-azul" /></div>' +
+      '</div>' +
+      '<div class="mt-8 flex gap-1 border-b border-paipe-borda">' + abaIni('pipes', 'Pipes') + abaIni('databases', 'Databases') + '</div>' +
+      '<div id="inicioBlocos" class="mt-5 grid gap-4" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">' +
+        inicioBlocos(lista, tipo) +
+      '</div>' +
+    '</div></div>';
+}
+
+function inicioBlocos(lista, tipo) {
+  if (!lista.length) return '<p class="col-span-full py-10 text-center text-sm text-paipe-suave">Nada encontrado.</p>';
+  return lista.map(function (p) {
+    var cor = pfCorPipe(p);
+    var unidade = tipo === 'database' ? 'registros' : (p.desvios ? 'desvios' : 'cards');
+    return '<button onclick="pfAbrirPipe(\'' + esc(p.id) + '\')" class="group flex h-[124px] flex-col rounded-xl border border-transparent p-3 text-left shadow-sm ring-1 ring-slate-200 transition hover:-translate-y-0.5 hover:shadow-md" ' +
+      'style="background:' + esc(corClara(cor)) + '">' +
+      '<span class="grid h-8 w-8 place-items-center rounded-lg text-white" style="background:' + esc(cor) + '">' + icone(tipo === 'database' ? 'check' : 'fluxo', 16) + '</span>' +
+      '<span class="mt-2 line-clamp-2 text-[13px] font-semibold leading-snug text-slate-800" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">' + esc(p.nome) + '</span>' +
+      '<span class="mt-auto text-[11px] text-slate-500">' + Number(p.total).toLocaleString('pt-BR') + ' ' + unidade + '</span>' +
+    '</button>';
+  }).join('');
+}
+
+function inicioAba(id) { E.inicio.aba = id; desenhar(); }
+
+function inicioBuscar(v) {
+  E.inicio.busca = v;
+  var tipo = E.inicio.aba === 'databases' ? 'database' : 'pipe';
+  var q = pfNorm(v).trim();
+  var lista = (E.pf.pipes || []).filter(function (p) { return p.tipo === tipo && (!q || pfNorm(p.nome).indexOf(q) >= 0); });
+  if (el('inicioBlocos')) el('inicioBlocos').innerHTML = inicioBlocos(lista, tipo);
+}
+
+// --------------------------------------------------------- dentro do pipe
+
+function telaPipe() {
+  var p = pfPipeAtual();
+  if (!E.pf.pipes) return vazio('Carregando…');
+  if (!p) { E.aba = 'inicio'; return telaInicio(); }
+  E.pf.visao = (E.aba === 'pipelista' || p.tipo === 'database') ? 'tabela' : 'quadro';
+  return '<div id="pfResultados" class="rolagem flex min-h-0 flex-1 flex-col overflow-auto">' + pfResultados() + '</div>';
+}
+
+/** Barra de filtros do pipe (abre no ícone de filtro, como no Pipefy). */
+function pfBarraFiltros() {
+  var p = pfPipeAtual();
+  if (!p) return '';
+  var fases = p.fases || [];
+  var situacoes = p.tipo === 'database' ? ['Ativo', 'Finalizado'] : ['Em andamento', 'Atrasado', 'Finalizado'];
+  return '<div class="flex flex-wrap items-end gap-3 border-t border-paipe-borda bg-slate-50 px-5 py-3">' +
+    (fases.length > 1 ? '<div><label class="rotulo">Fase</label><select class="campo w-52 py-1.5" onchange="pfFiltro(\'fase\', this.value)">' +
+      '<option value="">Todas</option>' + fases.map(function (f) {
+        return '<option value="' + esc(f.nome) + '"' + (E.pf.fase === f.nome ? ' selected' : '') + '>' + esc(f.nome) + ' (' + f.qtd + ')</option>';
+      }).join('') + '</select></div>' : '') +
+    '<div><label class="rotulo">Situação</label><select class="campo w-40 py-1.5" onchange="pfFiltro(\'situacao\', this.value)">' +
+      '<option value="">Todas</option>' + situacoes.map(function (s) {
+        return '<option' + (E.pf.situacao === s ? ' selected' : '') + '>' + s + '</option>';
+      }).join('') + '</select></div>' +
+    '<div><label class="rotulo">Responsável</label><input class="campo w-44 py-1.5" value="' + esc(E.pf.resp) + '" placeholder="Nome" onchange="pfFiltro(\'resp\', this.value)" /></div>' +
+    (E.pf.fase || E.pf.situacao || E.pf.resp || E.pf.busca ? '<button class="botao" onclick="pfLimpar()">' + icone('fechar', 14) + ' Limpar filtros</button>' : '') +
+  '</div>';
+}
+
+function pfVisao(v) { irPara(v === 'tabela' ? 'pipelista' : 'pipe'); }
+function pfFiltro(campo, valor) { E.pf[campo] = valor; E.pf.pagina = 1; E.pf.porFase = {}; desenhar(); }
+function pfLimpar() { E.pf.fase = ''; E.pf.situacao = ''; E.pf.resp = ''; E.pf.busca = ''; E.pf.pagina = 1; desenhar(); }
+
+function pfAtualizarResultados() {
+  var alvo = el('pfResultados');
+  if (alvo) { alvo.innerHTML = pfResultados(); pfLigarArrastar(); }
+}
+
+function pfBuscar(v) {
+  E.pf.busca = v;
+  E.pf.pagina = 1;
+  E.pf.porFase = {};
+  clearTimeout(pfBuscar._t);
+  pfBuscar._t = setTimeout(pfAtualizarResultados, 200);
+}
+
+function pfResultados() {
+  var p = pfPipeAtual();
+  if (!p) return '';
+  if (!E.pf.cards) return '<div class="p-10 text-center text-sm text-paipe-suave">Carregando os cards…</div>';
+  var lista = pfFiltrados();
+  var total = (E.pf.cards || []).length;
+  var resumo = lista.length === total ? '' : '<p class="px-5 pt-3 text-xs text-paipe-suave">' +
+    Number(lista.length).toLocaleString('pt-BR') + ' de ' + Number(total).toLocaleString('pt-BR') + ' com os filtros</p>';
+  if (!lista.length) return resumo + '<div class="p-10 text-center text-sm text-paipe-suave">Nada encontrado com esses filtros.</div>';
+  if (E.pf.visao === 'tabela') return resumo + pfTabela(lista, p);
+  return resumo + pfQuadro(lista, p);
+}
+
+function pfCorFase(p, nome) {
+  var f = (p.fases || []).filter(function (x) { return x.nome === nome; })[0];
+  return f ? f.cor : '#64748b';
+}
+
+function pfFaseFinal(p, nome) {
+  var f = (p.fases || []).filter(function (x) { return x.nome === nome; })[0];
+  return !!(f && f.final);
+}
+
+/** Quadro Kanban do pipe: mesmo desenho do quadro de Desvios. */
+function pfQuadro(lista, p) {
+  var porFase = {};
+  lista.forEach(function (c) { (porFase[c.fase] = porFase[c.fase] || []).push(c); });
+  var fases = (p.fases || []).map(function (f) { return f.nome; });
+  Object.keys(porFase).forEach(function (n) { if (fases.indexOf(n) < 0) fases.push(n); });
+  if (E.pf.fase) fases = fases.filter(function (n) { return n === E.pf.fase; });
+  var podeEditar = E.meta.usuario.podeEditar;
+  return '<div class="flex min-h-0 flex-1 gap-3 px-5 py-4" style="min-width:max-content">' + fases.map(function (nome, i) {
+    var cards = (porFase[nome] || []).slice().sort(function (a, b) { return (b.criadoEm || '').localeCompare(a.criadoEm || ''); });
+    var limite = E.pf.porFase[nome] || PF_POR_COLUNA;
+    var cor = pfCorFase(p, nome);
+    var final = pfFaseFinal(p, nome);
+    var atrasados = cards.filter(function (c) { return c.situacao === 'Atrasado'; }).length;
+    return '<section class="flex w-[310px] shrink-0 flex-col rounded-lg border border-paipe-borda bg-slate-50/70" data-pffase="' + esc(nome) + '">' +
+      '<header class="rounded-t-lg border-b border-paipe-borda bg-white px-3 py-2" style="border-top:3px solid ' + esc(cor) + '">' +
+        '<div class="flex items-center gap-2">' +
+          '<span class="whitespace-nowrap rounded px-1.5 py-0.5 text-[13px] font-semibold" style="background:' + esc(corClara(cor)) + ';color:' + esc(cor) + '">' + esc(nome) + '</span>' +
+          '<span class="text-[13px] font-semibold text-slate-600">' + cards.length + '</span>' +
+          (atrasados ? '<span class="ml-auto inline-flex items-center gap-1 text-[12px] font-semibold text-amber-600" title="' + atrasados + ' atrasado(s)">' + icone('relogio', 13) + ' ' + atrasados + '</span>' : '') +
+          (i === 0 && podeEditar && p.tipo === 'pipe' ? '<button class="' + (atrasados ? '' : 'ml-auto ') + 'rounded p-0.5 text-paipe-suave hover:bg-slate-100" title="Novo card" onclick="pfNovoCard()">' + icone('mais', 15) + '</button>' : '') +
+        '</div>' +
+      '</header>' +
+      '<div class="rolagem flex max-h-[calc(100vh-250px)] flex-col gap-2 overflow-y-auto p-2" data-pfcoluna="' + esc(nome) + '">' +
+        (cards.length ? cards.slice(0, limite).map(function (c) { return pfCardHtml(c, final, podeEditar); }).join('') :
+          '<p class="px-2 py-6 text-center text-xs text-paipe-suave">' + (i === 0 ? 'Aqui chegam os cards criados para este pipe.' : 'Nenhum card nesta fase.') + '</p>') +
+        (cards.length > limite ? '<button class="botao justify-center" onclick="pfMais(\'' + esc(nome).replace(/'/g, '&#39;') + '\')">Carregar mais (' + (cards.length - limite) + ' restantes)</button>' : '') +
+      '</div></section>';
+  }).join('') + '</div>';
+}
+
+function pfMais(nome) {
+  if (window.event) window.event.stopPropagation();
+  E.pf.porFase[nome] = (E.pf.porFase[nome] || PF_POR_COLUNA) + PF_POR_COLUNA;
+  pfAtualizarResultados();
+}
+
+function pfSelo(s) {
+  var cor = s === 'Atrasado' ? 'bg-red-50 text-red-700' : s === 'Finalizado' ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-blue-700';
+  return '<span class="pilula ' + cor + '">' + esc(s) + '</span>';
+}
+
+function pfAvatares(nomes, tamanho) {
+  var lista = String(nomes || '').split(/\s*,\s*/).filter(String);
+  if (!lista.length) return '';
+  tamanho = tamanho || 22;
+  return '<span class="inline-flex -space-x-1.5">' + lista.slice(0, 3).map(function (n) {
+    return '<span title="' + esc(n) + '" class="grid place-items-center rounded-full bg-slate-700 font-bold text-white ring-2 ring-white" ' +
+      'style="width:' + tamanho + 'px;height:' + tamanho + 'px;font-size:' + Math.round(tamanho * 0.42) + 'px">' + esc(iniciais(n)) + '</span>';
+  }).join('') + (lista.length > 3 ? '<span class="grid place-items-center rounded-full bg-slate-200 text-[10px] font-bold text-slate-700 ring-2 ring-white" style="width:' + tamanho + 'px;height:' + tamanho + 'px">+' + (lista.length - 3) + '</span>' : '') + '</span>';
+}
+
+/** Card do quadro, no formato do Pipefy. */
+function pfCardHtml(c, final, podeEditar) {
+  var t = c.totais || {};
+  var etq = String(c.etiquetas || '').split('|').map(function (s) { return s.trim(); }).filter(String);
+  var linhas = String(c.resumo || '').split(' · ').filter(function (s) { return s && s !== c.titulo; }).slice(0, 2);
+  var atrasado = c.situacao === 'Atrasado';
+  return '<article class="card-desvio' + (final ? ' opacity-60' : '') + '" ' + (podeEditar ? 'draggable="true" ' : '') +
+    'data-pfcodigo="' + esc(c.codigo) + '" onclick="abrirCardPipefy(\'' + esc(c.codigo) + '\')">' +
+    (etq.length ? '<div class="mb-2 flex flex-wrap gap-1">' + etq.slice(0, 4).map(function (e) {
+      return '<span class="pilula bg-slate-100 text-slate-700">' + esc(e) + '</span>'; }).join('') + '</div>' : '') +
+    '<h3 class="text-[13px] font-semibold leading-snug ' + (final ? 'text-slate-400' : 'text-slate-800') + '">' + esc(c.titulo || '(sem título)') + '</h3>' +
+    (atrasado ? '<span class="mt-2 inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800">' + icone('alerta', 11) + ' Atrasado</span>' : '') +
+    (linhas.length ? '<div class="mt-2 space-y-1">' + linhas.map(function (l) {
+      return '<p class="truncate text-[12px] text-slate-600" title="' + esc(l) + '">' + esc(l) + '</p>'; }).join('') + '</div>' : '') +
+    (c.vencimento && !final ? '<div class="mt-2 flex items-center gap-2 text-[11px]"><span class="text-paipe-suave">' + icone('calendario', 12) + '</span>' +
+      '<span class="rounded px-1.5 py-0.5 font-semibold ' + (atrasado ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-600') + '">' + esc(seloVencimento(c.vencimento)) + '</span></div>' : '') +
+    '<div class="mt-2 flex items-center gap-3 border-t border-slate-100 pt-2 text-[11px] text-paipe-suave">' +
+      '<span title="Criado em ' + esc(dataCurta(c.criadoEm)) + '">' + esc(distancia(c.criadoEm)) + '</span>' +
+      (t.anexos ? '<span class="inline-flex items-center gap-1" title="Anexos">' + icone('anexo', 12) + ' ' + t.anexos + '</span>' : '') +
+      (t.comentarios ? '<span title="Comentários">💬 ' + t.comentarios + '</span>' : '') +
+      (t.emails ? '<span class="inline-flex items-center gap-1" title="E-mails">' + icone('email', 12) + ' ' + t.emails + '</span>' : '') +
+      '<span class="ml-auto">' + pfAvatares(c.responsaveis, 20) + '</span>' +
+    '</div></article>';
+}
+
+/** Arrastar card entre fases (como no Pipefy). */
+function pfLigarArrastar() {
+  if (E.aba !== 'pipe' || !E.meta.usuario.podeEditar) return;
+  var arrastando = null;
+  document.querySelectorAll('[data-pfcodigo]').forEach(function (card) {
+    card.addEventListener('dragstart', function (ev) {
+      arrastando = { codigo: card.dataset.pfcodigo, fase: card.closest('[data-pffase]').dataset.pffase };
+      ev.dataTransfer.setData('text/plain', card.dataset.pfcodigo);
+      ev.dataTransfer.effectAllowed = 'move';
+    });
+  });
+  document.querySelectorAll('[data-pfcoluna]').forEach(function (coluna) {
+    var secao = coluna.closest('[data-pffase]');
+    coluna.addEventListener('dragover', function (ev) {
+      if (!arrastando || arrastando.fase === secao.dataset.pffase) return;
+      ev.preventDefault();
+      secao.classList.add('border-paipe-azul', 'bg-blue-50/60');
+    });
+    coluna.addEventListener('dragleave', function () { secao.classList.remove('border-paipe-azul', 'bg-blue-50/60'); });
+    coluna.addEventListener('drop', function (ev) {
+      ev.preventDefault();
+      secao.classList.remove('border-paipe-azul', 'bg-blue-50/60');
+      if (!arrastando) return;
+      var destino = secao.dataset.pffase, cod = arrastando.codigo;
+      arrastando = null;
+      pfMoverCard(cod, destino);
+    });
+  });
+}
+
+function pfMoverCard(cod, destino) {
+  ocupado(true);
+  chamar('api_pipefyMover', cod, destino)
+    .then(function () {
+      ocupado(false);
+      var p = pfPipeAtual();
+      (E.pf.cards || []).forEach(function (c) {
+        if (c.codigo === cod) {
+          c.fase = destino;
+          c.situacao = p && pfFaseFinal(p, destino) ? 'Finalizado' : (c.situacao === 'Finalizado' ? 'Em andamento' : c.situacao);
+        }
+      });
+      aviso('Card movido para ' + destino + '.');
+      pfAtualizarResultados();
+    })
+    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+}
+
+function pfTabela(lista, p) {
+  var paginas = Math.max(1, Math.ceil(lista.length / PF_POR_PAGINA));
+  if (E.pf.pagina > paginas) E.pf.pagina = paginas;
+  var ini = (E.pf.pagina - 1) * PF_POR_PAGINA;
+  var linhas = lista.slice().sort(function (a, b) { return (b.criadoEm || '').localeCompare(a.criadoEm || ''); }).slice(ini, ini + PF_POR_PAGINA);
+  return '<div class="p-5"><div class="painel overflow-hidden"><table class="tabela"><thead><tr>' +
+    '<th>Código</th><th>Título</th>' + (p.tipo === 'pipe' ? '<th>Fase</th>' : '') + '<th>Situação</th><th>Responsáveis</th><th>Criado em</th>' +
+    (p.tipo === 'pipe' ? '<th>Vencimento</th><th>Finalizado em</th>' : '') + '<th class="text-right">Anexos</th></tr></thead><tbody>' +
+    linhas.map(function (c) {
+      return '<tr class="cursor-pointer" onclick="abrirCardPipefy(\'' + esc(c.codigo) + '\')">' +
+        '<td class="whitespace-nowrap font-mono text-xs">' + esc(c.codigo) + '</td>' +
+        '<td class="font-medium">' + esc(c.titulo || '(sem título)') + '</td>' +
+        (p.tipo === 'pipe' ? '<td class="whitespace-nowrap"><span class="rounded px-1.5 py-0.5 text-xs font-semibold" style="background:' + esc(corClara(pfCorFase(p, c.fase))) + ';color:' + esc(pfCorFase(p, c.fase)) + '">' + esc(c.fase) + '</span></td>' : '') +
+        '<td>' + pfSelo(c.situacao) + '</td>' +
+        '<td>' + (c.responsaveis ? pfAvatares(c.responsaveis, 22) + ' <span class="text-xs">' + esc(c.responsaveis) + '</span>' : '') + '</td>' +
+        '<td class="whitespace-nowrap text-xs tabular-nums">' + dataCurta(c.criadoEm) + '</td>' +
+        (p.tipo === 'pipe' ? '<td class="whitespace-nowrap text-xs tabular-nums">' + (c.vencimento ? dataCurta(c.vencimento) : '—') + '</td>' +
+          '<td class="whitespace-nowrap text-xs tabular-nums">' + (c.finalizadoEm ? dataCurta(c.finalizadoEm) : '—') + '</td>' : '') +
+        '<td class="text-right tabular-nums">' + ((c.totais || {}).anexos || '') + '</td></tr>';
+    }).join('') + '</tbody></table></div>' +
+    (paginas > 1 ? '<div class="mt-3 flex items-center justify-center gap-2 text-sm">' +
+      '<button class="botao" ' + (E.pf.pagina <= 1 ? 'disabled' : '') + ' onclick="pfPagina(-1)">Anterior</button>' +
+      '<span class="text-paipe-suave">Página ' + E.pf.pagina + ' de ' + paginas + '</span>' +
+      '<button class="botao" ' + (E.pf.pagina >= paginas ? 'disabled' : '') + ' onclick="pfPagina(1)">Próxima</button></div>' : '') +
+    '</div>';
+}
+
+function pfPagina(d) {
+  E.pf.pagina += d;
+  el('pfResultados').innerHTML = pfResultados();
+  el('pfResultados').scrollTop = 0;
+}
+
+function pfNovoCard() {
+  if (window.event) window.event.stopPropagation();
+  var p = pfPipeAtual();
+  var titulo = window.prompt('Título do novo card em "' + p.nome + '":');
+  if (!titulo || !titulo.trim()) return;
+  ocupado(true);
+  chamar('api_pipefyCriarCard', p.id, titulo.trim())
+    .then(function (r) {
+      ocupado(false);
+      aviso('Card criado.');
+      // o card novo já abre pronto para preencher os campos
+      return carregarPipes(true).then(function () { desenhar(); abrirCardPipefy(r.codigo, true); });
+    })
+    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+}
+
+// ------------------------------------------- janela do card (três colunas)
+
+/**
+ * Janela do card no formato do Pipefy:
+ *  esquerda: cabeçalho, abas e o formulário inicial;
+ *  meio: a fase atual e os campos dela;
+ *  direita: ações e "Mover card para fase".
+ */
+function rumiJanela(esq, meio, dir, fechar) {
+  return '<div class="fixed inset-0 z-50 flex items-center justify-center p-3 md:p-6" style="background:rgba(15,23,42,.45)" onclick="if(event.target===this)' + fechar + '()">' +
+    '<div class="flex h-full max-h-[94vh] w-full max-w-[1320px] flex-col overflow-hidden rounded-xl bg-white shadow-2xl lg:flex-row">' +
+      '<div class="rolagem min-w-0 overflow-y-auto lg:flex-[1.2]">' + esq + '</div>' +
+      (meio ? '<div class="rolagem min-w-0 overflow-y-auto border-t border-paipe-borda bg-slate-50 lg:flex-1 lg:border-l lg:border-t-0">' + meio + '</div>' : '') +
+      '<div class="rolagem shrink-0 overflow-y-auto border-t border-paipe-borda bg-white lg:w-[260px] lg:border-l lg:border-t-0">' + dir + '</div>' +
+    '</div></div>';
+}
+
+function rumiJanelaCarregando(fechar) {
+  return rumiJanela('<div class="grid h-64 place-items-center text-sm text-paipe-suave">Carregando o card…</div>', '',
+    '<div class="flex justify-end p-3"><button class="rounded p-1.5 hover:bg-slate-100" onclick="' + fechar + '()">' + icone('fechar', 18) + '</button></div>', fechar);
+}
+
+/** Botões "Mover card para fase": as próximas fases coloridas, as anteriores com seta para trás. */
+function rumiBotoesMover(fases, atual, acao, permitidas) {
+  var ordemAtual = (fases.filter(function (f) { return f.nome === atual; })[0] || { ordem: 0 }).ordem;
+  var botoes = fases.filter(function (f) { return f.nome !== atual && (!permitidas || permitidas[f.nome] !== undefined); });
+  if (!botoes.length) return '<p class="text-xs text-paipe-suave">Nenhuma fase disponível.</p>';
+  return '<div class="flex flex-col gap-2">' + botoes.map(function (f) {
+    var frente = f.ordem > ordemAtual;
+    var ok = !permitidas || permitidas[f.nome];
+    var cor = f.cor || '#64748b';
+    var clique = ok ? ' onclick="' + acao + '(\'' + esc(f.nome).replace(/'/g, '&#39;') + '\')"' : ' disabled title="Seu perfil não pode executar esta transição"';
+    return frente
+      ? '<button class="flex items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-[13px] font-semibold transition hover:brightness-95 disabled:opacity-50" ' +
+          'style="background:' + esc(corClara(cor)) + ';color:' + esc(cor) + '"' + clique + '><span>' + esc(f.nome) + '</span>' + icone('seta', 14) + '</button>'
+      : '<button class="flex items-center gap-2 rounded-md border border-paipe-borda bg-white px-3 py-2 text-left text-[13px] text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"' + clique + '>' +
+          '<span style="display:inline-block;transform:rotate(180deg)">' + icone('seta', 14) + '</span><span>' + esc(f.nome) + '</span></button>';
+  }).join('') + '</div>';
+}
+
+var PF_ABAS_CARD = [['campos', 'Formulário inicial'], ['anexos', 'Anexos'], ['comentarios', 'Comentários'], ['emails', 'E-mail'], ['historico', 'Atividades'], ['conexoes', 'Conexões']];
+
+function abrirCardPipefy(codigo, editar) {
+  if (window.event) window.event.stopPropagation();
+  E.pfCard = { codigo: String(codigo), dados: null, aba: 'campos', editando: false, rascunho: {} };
+  desenharCardPipefy();
+  chamar('api_pipefyCard', String(codigo))
+    .then(function (d) {
+      if (!E.pfCard || E.pfCard.codigo !== String(codigo)) return;
+      E.pfCard.dados = d;
+      if (editar === true && d.podeEditar) E.pfCard.editando = true;
+      desenharCardPipefy();
+    })
+    .catch(function (e) { aviso(e.message, 'erro'); fecharCardPipefy(); });
+}
+
+function fecharCardPipefy(recarregar) {
+  E.pfCard = null;
+  el('camada').innerHTML = '';
+  if (E.cardAberto && typeof desenharDetalhe === 'function') { desenharDetalhe(); return; }
+  if (ehModoPipe() && (recarregar || E.pf.cardsDe === null)) carregarPipes(true).then(desenhar);
+}
+
+function pfIrAba(a) { E.pfCard.aba = a; desenharCardPipefy(); }
+
+function desenharCardPipefy() {
+  var st = E.pfCard;
+  if (!st) return;
+  var d = st.dados;
+  if (!d) { el('camada').innerHTML = rumiJanelaCarregando('fecharCardPipefy'); return; }
+  var c = d.card;
+  var fase = d.fases.filter(function (f) { return f.nome === c.fase; })[0] || { cor: '#64748b', nome: c.fase };
+  var etq = String(c.etiquetas || '').split('|').map(function (s) { return s.trim(); }).filter(String);
+  var cont = { comentarios: d.comentarios.length, emails: d.emails.length, anexos: d.anexos.length, historico: d.historico.length,
+    conexoes: d.conexoes.reduce(function (n, x) { return n + (x.cards || []).length; }, 0) };
+  var podeMover = d.podeEditar && !c.desvio && d.fases.length > 1;
+
+  // ---- esquerda
+  var esq = '<header class="border-b border-paipe-borda px-6 pb-0 pt-5">' +
+      '<div class="mb-2 flex flex-wrap items-center gap-1.5">' +
+        etq.map(function (e) { return '<span class="pilula bg-slate-100 text-slate-700">' + esc(e) + '</span>'; }).join('') +
+        pfSelo(c.situacao) +
+        (c.origem === 'PIPEFY' ? '<span class="pilula bg-slate-100 text-slate-500">migrado do Pipefy</span>' : '<span class="pilula bg-violet-50 text-violet-700">criado no Rumi</span>') +
+      '</div>' +
+      (st.editando ? '<input class="campo text-xl font-semibold" value="' + esc(pfValorRascunho('__titulo', c.titulo)) + '" oninput="pfRascunho(\'__titulo\', this.value)" />'
+        : '<h2 class="text-xl font-semibold leading-tight">' + esc(c.titulo || '(sem título)') + '</h2>') +
+      '<div class="mt-2 flex flex-wrap items-center gap-3 text-xs text-paipe-suave">' +
+        (c.responsaveis ? pfAvatares(c.responsaveis, 24) : '') +
+        (c.vencimento ? '<span class="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-600">' + icone('calendario', 12) + ' ' + esc(seloVencimento(c.vencimento)) + '</span>' : '') +
+        '<span>#' + esc(c.codigo) + ' · criado em ' + dataHora(c.criadoEm) + (c.criadoPor ? ' por ' + esc(c.criadoPor) : '') + '</span>' +
+      '</div>' +
+      '<nav class="mt-3 flex flex-wrap gap-1">' + PF_ABAS_CARD.map(function (a) {
+        return '<button onclick="pfIrAba(\'' + a[0] + '\')" class="-mb-px border-b-2 px-3 py-2 text-[13px] font-medium transition ' +
+          (st.aba === a[0] ? 'border-paipe-azul text-paipe-texto' : 'border-transparent text-paipe-suave hover:text-paipe-texto') + '">' + a[1] +
+          (cont[a[0]] ? ' <span class="text-xs text-paipe-suave">' + cont[a[0]] + '</span>' : '') + '</button>';
+      }).join('') + '</nav>' +
+    '</header>';
+  var corpo;
+  switch (st.aba) {
+    case 'comentarios': corpo = pfAbaComentarios(d); break;
+    case 'emails': corpo = pfAbaEmails(d.emails, d.baseAnexos, d.emailCard); break;
+    case 'anexos': corpo = pfAbaAnexos(d.anexos, d.baseAnexos, c.pastaOneDrive); break;
+    case 'historico': corpo = pfAbaHistorico(d); break;
+    case 'conexoes': corpo = pfAbaConexoes(d); break;
+    default: corpo = pfAbaCampos(d, function (f) { return f !== c.fase; }, true);
+  }
+  esq += '<div class="flex flex-col gap-4 p-6">' + corpo + '</div>';
+
+  // ---- meio: fase atual
+  var meio = '<div class="sticky top-0 z-10 flex items-center gap-2 border-b border-paipe-borda bg-slate-50 px-5 py-4">' +
+      '<span class="text-sm font-semibold">Fase atual</span>' +
+      '<span class="rounded px-1.5 py-0.5 text-[13px] font-semibold" style="background:' + esc(corClara(fase.cor || '#64748b')) + ';color:' + esc(fase.cor || '#64748b') + '">' + esc(c.fase) + '</span>' +
+    '</div><div class="flex flex-col gap-4 p-5">' +
+      pfAbaCampos(d, function (f) { return f === c.fase; }, false, '<p class="text-sm text-paipe-suave">Esta fase não tem campos próprios.' +
+        (d.podeEditar ? ' Use <b>Editar campos</b> para preencher os campos do card.' : '') + '</p>', true) +
+    '</div>';
+
+  // ---- direita
+  var dir = '<div class="flex items-center justify-end gap-1 border-b border-paipe-borda px-3 py-3">' +
+      (c.desvio && typeof abrirCard === 'function' && !E.cardAberto ? '<button class="botao px-2 py-1 text-xs" onclick="pfAbrirDesvio(\'' + esc(c.codigo) + '\')">Abrir em Desvios</button>' : '') +
+      '<button class="rounded p-1.5 hover:bg-slate-100" title="Fechar (Esc)" onclick="fecharCardPipefy()">' + icone('fechar', 18) + '</button>' +
+    '</div><div class="flex flex-col gap-5 p-4">' +
+      (d.podeEditar ? '<div class="flex gap-2">' + (st.editando
+        ? '<button class="botao flex-1 justify-center" onclick="pfEditar(false)">Cancelar</button><button class="botao-primario flex-1 justify-center" onclick="pfSalvar()">Salvar</button>'
+        : '<button class="botao w-full justify-center" onclick="pfEditar(true)">' + icone('lapis', 15) + ' Editar campos</button>') + '</div>' : '') +
+      (podeMover ? '<div><p class="mb-2 text-sm font-semibold">Mover card para fase</p>' + rumiBotoesMover(d.fases, c.fase, 'pfMover') + '</div>' : '') +
+      '<div class="space-y-3 text-xs">' +
+        (c.responsaveis ? '<div><p class="rotulo">Responsáveis</p><p class="text-sm">' + esc(c.responsaveis) + '</p></div>' : '') +
+        (c.vencimento ? '<div><p class="rotulo">Vencimento</p><p class="text-sm">' + dataHora(c.vencimento) + '</p></div>' : '') +
+        (c.finalizadoEm ? '<div><p class="rotulo">Finalizado em</p><p class="text-sm">' + dataHora(c.finalizadoEm) + '</p></div>' : '') +
+        (c.atualizadoEm ? '<div><p class="rotulo">Atualizado em</p><p class="text-sm">' + dataHora(c.atualizadoEm) + '</p></div>' : '') +
+      '</div>' +
+    '</div>';
+
+  el('camada').innerHTML = rumiJanela(esq, meio, dir, 'fecharCardPipefy');
+}
+
+function pfAbrirDesvio(codigo) {
+  E.pfCard = null;
+  el('camada').innerHTML = '';
+  abrirCard(codigo);
+}
+
+function pfValorRascunho(id, original) {
+  return E.pfCard.rascunho[id] !== undefined ? E.pfCard.rascunho[id] : original;
+}
+function pfRascunho(id, v) { E.pfCard.rascunho[id] = v; }
+function pfEditar(ligar) { E.pfCard.editando = ligar; if (!ligar) E.pfCard.rascunho = {}; E.pfCard.aba = 'campos'; desenharCardPipefy(); }
+
+function pfSalvar() {
+  var st = E.pfCard;
+  if (!Object.keys(st.rascunho).length) { pfEditar(false); return; }
+  ocupado(true);
+  chamar('api_pipefySalvarCampos', st.dados.card.codigo, st.rascunho)
+    .then(function () { ocupado(false); aviso('Alterações salvas.'); abrirCardPipefy(st.dados.card.codigo); })
+    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+}
+
+function pfMover(fase) {
+  var cod = E.pfCard.dados.card.codigo;
+  ocupado(true);
+  chamar('api_pipefyMover', cod, fase)
+    .then(function () {
+      ocupado(false);
+      aviso('Card movido para ' + fase + '.');
+      E.pf.cardsDe = null; // força recarregar o quadro ao fechar
+      abrirCardPipefy(cod);
+    })
+    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+}
+
+function pfValorHtml(f) {
+  if (f.tipo === 'attachment') {
+    if (!f.arquivos.length) return '<span class="text-paipe-suave">' + esc(f.valor) + '</span>';
+    return f.arquivos.map(function (a) {
+      return a.url ? '<a class="mr-2 inline-flex items-center gap-1 text-paipe-azul hover:underline" target="_blank" rel="noopener" href="' + esc(a.url) + '">' + icone('anexo', 12) + ' ' + esc(a.nome) + '</a>'
+        : '<span class="mr-2 inline-flex items-center gap-1">' + icone('anexo', 12) + ' ' + esc(a.nome) + '</span>';
+    }).join('');
+  }
+  var v = String(f.valor || '');
+  if (/^https?:\/\/\S+$/.test(v)) return '<a class="break-all text-paipe-azul hover:underline" target="_blank" rel="noopener" href="' + esc(v) + '">' + esc(v) + '</a>';
+  return '<span class="whitespace-pre-line break-words">' + esc(v) + '</span>';
+}
+
+function pfEditorCampo(def, valor) {
+  var id = def.campoId;
+  var atual = pfValorRascunho(id, valor);
+  var opcoes = (def.opcoes || []).filter(function (o) { return typeof o === 'string' && o; });
+  var on = 'pfRascunho(\'' + esc(id) + '\', this.value)';
+  if (def.tipo === 'attachment' || def.tipo === 'connector' || def.tipo === 'assignee_select' || def.tipo === 'label_select') {
+    return '<p class="text-xs text-paipe-suave">' + (valor ? esc(valor) : '—') + ' <i>(não editável aqui)</i></p>';
+  }
+  if (opcoes.length && ['select', 'radio_horizontal', 'radio_vertical'].indexOf(def.tipo) >= 0) {
+    return '<select class="campo" onchange="' + on + '"><option value=""></option>' + opcoes.map(function (o) {
+      return '<option' + (o === atual ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>';
+  }
+  if (def.tipo === 'long_text' || String(atual).length > 80) {
+    return '<textarea class="campo" rows="4" oninput="' + on + '">' + esc(atual) + '</textarea>';
+  }
+  return '<input class="campo" value="' + esc(atual) + '" oninput="' + on + '" />';
+}
+
+/**
+ * Campos do card agrupados por fase. `filtroFase(nomeDaFase)` escolhe quais
+ * grupos entram (a coluna do meio mostra só a fase atual; a da esquerda, o
+ * resto). `incluirOutros` acrescenta os campos sem fase conhecida.
+ */
+function pfAbaCampos(d, filtroFase, incluirOutros, msgVazio, mostrarVazios) {
+  var st = E.pfCard;
+  filtroFase = filtroFase || function () { return true; };
+  if (incluirOutros === undefined) incluirOutros = true;
+  var porId = {};
+  d.campos.forEach(function (f) { porId[f.campoId] = f; });
+  var usados = {};
+  var grupos = [];
+  var ordemFases = ['Formulário inicial'].concat(d.fases.map(function (f) { return f.nome; }));
+  // cada campo pertence à primeira fase (na ordem do pipe) que o define
+  var primeira = {}, conhecidos = {};
+  ordemFases.forEach(function (fase) {
+    d.definicoes.forEach(function (x) {
+      if (x.fase !== fase) return;
+      if (!primeira[x.campoId]) primeira[x.campoId] = fase;
+      conhecidos[x.campoId] = true;
+    });
+  });
+  ordemFases.forEach(function (fase) {
+    if (!filtroFase(fase)) return;
+    var defs = d.definicoes.filter(function (x) { return x.fase === fase; }).sort(function (a, b) { return a.ordem - b.ordem; });
+    var itens = [];
+    defs.forEach(function (def) {
+      if (usados[def.campoId] || primeira[def.campoId] !== fase) return;
+      var f = porId[def.campoId];
+      if (!f && !st.editando && !mostrarVazios) return;
+      if (!f && def.tipo === 'statement') return;   // textos de instrução do Pipefy, sem valor
+      usados[def.campoId] = true;
+      itens.push({ def: def, f: f });
+    });
+    if (itens.length) grupos.push({ titulo: fase, itens: itens });
+  });
+  var outros = incluirOutros ? d.campos.filter(function (f) { return !usados[f.campoId] && !conhecidos[f.campoId]; }) : [];
+  if (outros.length) grupos.push({ titulo: 'Outros campos', itens: outros.map(function (f) { return { def: { campoId: f.campoId, rotulo: f.rotulo, tipo: f.tipo, opcoes: [] }, f: f }; }) });
+  if (!grupos.length) return msgVazio || '<section class="painel p-6 text-center text-sm text-paipe-suave">Este card não tem campos preenchidos.' +
+    (d.podeEditar ? ' Clique em <b>Editar campos</b> para preencher.' : '') + '</section>';
+  return grupos.map(function (g) {
+    return '<section class="painel p-4"><h3 class="mb-3 text-sm font-semibold">' + esc(g.titulo) + '</h3><dl class="grid gap-x-6 gap-y-3 md:grid-cols-2">' +
+      g.itens.map(function (it) {
+        var longo = it.f && String(it.f.valor || '').length > 120;
+        return '<div class="' + (longo || st.editando && it.def.tipo === 'long_text' ? 'md:col-span-2' : '') + '">' +
+          '<dt class="rotulo">' + esc(it.def.rotulo) + (it.f && it.f.origem === 'APP' ? ' <span class="normal-case text-violet-600">· editado no Rumi</span>' : '') + '</dt>' +
+          '<dd class="text-sm">' + (st.editando ? pfEditorCampo(it.def, it.f ? it.f.valor : '')
+            : (it.f ? pfValorHtml(it.f) : '<span class="text-paipe-suave">—</span>')) + '</dd></div>';
+      }).join('') + '</dl></section>';
+  }).join('');
+}
+
+function pfAbaComentarios(d) {
+  return '<section class="painel p-4"><h3 class="mb-3 text-sm font-semibold">Comentários (' + d.comentarios.length + ')</h3><div class="space-y-3">' +
+    (d.comentarios.length ? d.comentarios.map(function (c) {
+      return '<div class="rounded-md bg-slate-50 p-3"><p class="text-xs font-semibold">' + esc(c.autor || 'Pipefy') +
+        ' <span class="font-normal text-paipe-suave">· ' + dataHora(c.criadoEm) + (c.origem === 'APP' ? ' · no Rumi' : ' · no Pipefy') + '</span></p>' +
+        '<p class="whitespace-pre-line text-sm">' + esc(c.texto) + '</p></div>';
+    }).join('') : '<p class="text-sm text-paipe-suave">Nenhum comentário neste card.</p>') + '</div>' +
+    (d.podeEditar ? '<div class="mt-3"><textarea class="campo" rows="3" id="pfNovoComentario" placeholder="Escreva um comentário…"></textarea>' +
+      '<button class="botao-primario mt-2" onclick="pfComentar()">Comentar</button></div>' : '') + '</section>';
+}
+
+function pfComentar() {
+  var t = (el('pfNovoComentario').value || '').trim();
+  if (!t) return;
+  var cod = E.pfCard.dados.card.codigo;
+  ocupado(true);
+  chamar('api_pipefyComentar', cod, t)
+    .then(function () { ocupado(false); E.pfCard.aba = 'comentarios'; abrirCardPipefyNaAba(cod, 'comentarios'); })
+    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+}
+
+function abrirCardPipefyNaAba(cod, aba) {
+  chamar('api_pipefyCard', cod).then(function (d) { E.pfCard = { codigo: cod, dados: d, aba: aba, editando: false, rascunho: {} }; desenharCardPipefy(); });
+}
+
+function pfAvisoBase(base) {
+  return base ? '' : '<p class="mb-3 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">' +
+    'Os arquivos ainda não abrem porque o endereço da pasta <b>Rumi-Anexos</b> no OneDrive não foi informado. ' +
+    'Um ADMIN configura em <b>Gerenciar &gt; Migração e lacunas</b>.</p>';
+}
+
+/** Lista (datalist) com os nomes dos usuários cadastrados, para o campo Responsável. */
+function rumiListaUsuarios() {
+  if (!el('rumiUsuarios')) {
+    var dl = document.createElement('datalist');
+    dl.id = 'rumiUsuarios';
+    document.body.appendChild(dl);
+  }
+  if (!E.rumiUsuarios) {
+    E.rumiUsuarios = [];
+    chamar('api_nomesUsuarios').then(function (nomes) {
+      E.rumiUsuarios = nomes || [];
+      el('rumiUsuarios').innerHTML = E.rumiUsuarios.map(function (n) { return '<option value="' + esc(n) + '"></option>'; }).join('');
+    }).catch(function () { E.rumiUsuarios = null; });
+  }
+  return 'rumiUsuarios';
+}
+
+/** Campo Responsável da ação: escolhe da lista de usuários (quem recebe os avisos por e-mail). */
+function campoResponsavelAcao(valor) {
+  return '<div><label class="rotulo">Responsável</label>' +
+    '<input class="campo" id="ac_responsaveis" list="' + rumiListaUsuarios() + '" value="' + esc(valor) + '" placeholder="Escolha um usuário cadastrado" />' +
+    '<p class="mt-1 text-[11px] text-paipe-suave">Recebe os avisos por e-mail (atribuição, 10 e 3 dias, véspera e vencido). ' +
+    'A pessoa precisa estar em Gerenciar &gt; Usuários.</p></div>';
+}
+
+/** Endereço de e-mail do card: o que for enviado (ou copiado) para ele aparece aqui. */
+function pfCaixaCard(endereco) {
+  if (!endereco) return '';
+  return '<div class="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-blue-200 bg-blue-50 p-3 text-xs text-blue-900">' +
+    icone('email', 14) + '<span class="flex-1">Para registrar um e-mail neste card, envie ou coloque em cópia: ' +
+    '<b class="select-all break-all">' + esc(endereco) + '</b></span>' +
+    '<button class="botao px-2 py-1" onclick="pfCopiarEmail(\'' + esc(endereco) + '\')">Copiar endereço</button></div>';
+}
+
+function pfCopiarEmail(endereco) {
+  var feito = function () { aviso('Endereço copiado: ' + endereco); };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(endereco).then(feito, function () { window.prompt('Copie o endereço:', endereco); });
+  } else {
+    window.prompt('Copie o endereço:', endereco);
+  }
+}
+
+function pfAbaEmails(emails, base, endereco) {
+  if (!emails.length) return '<section class="painel p-4">' + pfCaixaCard(endereco) +
+    '<p class="p-2 text-center text-sm text-paipe-suave">Nenhum e-mail neste card.</p></section>';
+  var avisoBase = emails.some(function (m) { return m.origem !== 'EMAIL'; }) ? pfAvisoBase(base) : '';
+  return '<section class="painel p-4"><h3 class="mb-3 text-sm font-semibold">E-mails (' + emails.length + ')</h3>' + pfCaixaCard(endereco) + avisoBase +
+    '<div class="space-y-2">' + emails.map(function (m) {
+      return '<details class="rounded-md border border-paipe-borda bg-white">' +
+        '<summary class="cursor-pointer list-none px-3 py-2"><p class="text-sm font-semibold">' + esc(m.assunto) + '</p>' +
+          '<p class="text-xs text-paipe-suave">' + esc(m.de) + ' · ' + dataHora(m.data) + (m.anexos.length ? ' · ' + icone('anexo', 11) + ' ' + m.anexos.length : '') + '</p></summary>' +
+        '<div class="border-t border-paipe-borda px-3 py-3">' +
+          '<p class="mb-2 text-xs text-paipe-suave">Para: ' + esc(m.para || '—') + (m.cc ? ' · Cc: ' + esc(m.cc) : '') + '</p>' +
+          '<div class="max-h-96 overflow-y-auto whitespace-pre-line break-words rounded bg-slate-50 p-3 text-sm">' + esc(m.texto || '(sem texto)') + '</div>' +
+          '<div class="mt-2 flex flex-wrap gap-2">' +
+            (m.urlHtml ? '<a class="botao px-2 py-1" target="_blank" rel="noopener" href="' + esc(m.urlHtml) + '">Ver e-mail original</a>' : '') +
+            m.anexos.map(function (a) {
+              return a.url ? '<a class="botao px-2 py-1" target="_blank" rel="noopener" href="' + esc(a.url) + '">' + icone('anexo', 12) + ' ' + esc(a.nome) + '</a>'
+                : '<span class="botao px-2 py-1">' + icone('anexo', 12) + ' ' + esc(a.nome) + '</span>';
+            }).join('') +
+          '</div></div></details>';
+    }).join('') + '</div></section>';
+}
+
+function pfAbaAnexos(anexos, base, pasta) {
+  if (!anexos.length) return '<section class="painel p-6 text-center text-sm text-paipe-suave">Nenhum anexo neste card.</section>';
+  var grupos = {};
+  anexos.forEach(function (a) { var g = /^anexo do e-mail/.test(a.origem) ? 'Anexos de e-mails' : /^campo /.test(a.origem) ? a.origem.replace(/^campo /, '') : a.origem === 'link encontrado no card' ? 'Arquivos citados nos campos' : 'Anexos do card'; (grupos[g] = grupos[g] || []).push(a); });
+  return '<section class="painel p-4"><div class="mb-3 flex items-center gap-2"><h3 class="flex-1 text-sm font-semibold">Anexos (' + anexos.length + ')</h3>' +
+    (base && pasta ? '<a class="botao px-2 py-1" target="_blank" rel="noopener" href="' + esc(pasta) + '">Abrir a pasta do card no OneDrive</a>' : '') + '</div>' +
+    pfAvisoBase(base) +
+    Object.keys(grupos).map(function (g) {
+      return '<p class="mb-1 mt-3 text-xs font-semibold uppercase tracking-wide text-paipe-suave">' + esc(g) + '</p><ul class="space-y-1.5">' +
+        grupos[g].map(function (a) {
+          return '<li class="flex items-center gap-2 rounded-md bg-slate-50 px-3 py-2 text-sm">' + icone('anexo', 14) +
+            '<span class="flex-1 truncate" title="' + esc(a.nome) + '">' + esc(a.nome) + '</span>' +
+            '<span class="text-xs tabular-nums text-paipe-suave">' + pfTamanho(a.tamanho) + '</span>' +
+            (a.url ? '<a class="botao px-2 py-1" target="_blank" rel="noopener" href="' + esc(a.url) + '">abrir</a>' : '') + '</li>';
+        }).join('') + '</ul>';
+    }).join('') + '</section>';
+}
+
+function pfAbaHistorico(d) {
+  if (!d.historico.length) return '<section class="painel p-6 text-center text-sm text-paipe-suave">Sem histórico de fases.</section>';
+  return '<section class="painel p-4"><h3 class="mb-3 text-sm font-semibold">Histórico de fases</h3><ol class="relative border-l border-paipe-borda pl-5">' +
+    d.historico.map(function (h) {
+      var f = d.fases.filter(function (x) { return x.nome === h.fase; })[0] || { cor: '#64748b' };
+      return '<li class="relative mb-5"><span class="absolute -left-[27px] mt-1.5 h-3.5 w-3.5 rounded-full border-2 border-white" style="background:' + esc(f.cor) + '"></span>' +
+        '<p class="text-sm font-semibold">' + esc(h.fase) + '</p>' +
+        '<p class="text-xs text-paipe-suave">Entrou em ' + dataHora(h.entradaEm) + (h.saidaEm ? ' · saiu em ' + dataHora(h.saidaEm) : ' · permanece nesta fase') +
+          (h.duracaoDias !== null && h.duracaoDias !== undefined ? ' · ' + num(h.duracaoDias, 1) + ' dia(s)' : '') + '</p>' +
+        '<p class="text-[11px] text-paipe-suave">' + (h.origem === 'APP' ? 'Movido no Rumi' + (h.movidoPor ? ' por ' + esc(h.movidoPor) : '') : 'Registro do Pipefy') + '</p></li>';
+    }).join('') + '</ol></section>';
+}
+
+function pfAbaConexoes(d) {
+  if (!d.conexoes.length) return '<section class="painel p-6 text-center text-sm text-paipe-suave">Este card não está conectado a outros.</section>';
+  return d.conexoes.map(function (x) {
+    return '<section class="painel p-4"><h3 class="mb-2 text-sm font-semibold">' + esc(x.nome) + ' <span class="font-normal text-paipe-suave">· ' +
+      (x.tipo === 'filho' ? 'cards conectados' : 'conectado a') + (x.pipe ? ' em ' + esc(x.pipe) : '') + '</span></h3>' +
+      (x.cards.length ? '<ul class="space-y-1.5">' + x.cards.map(function (c) {
+        return '<li><button class="w-full rounded-md bg-slate-50 px-3 py-2 text-left text-sm hover:bg-slate-100" onclick="abrirCardPipefy(\'' + esc(c.id) + '\')">' +
+          '<span class="font-mono text-xs text-paipe-suave">#' + esc(c.id) + '</span> ' + esc(c.titulo) + '</button></li>';
+      }).join('') + '</ul>' : '<p class="text-xs text-paipe-suave">Sem cards.</p>') + '</section>';
+  }).join('');
+}
+
+// ------------------------------------------- endereço dos anexos (Gerenciar)
+
+function painelAnexosOneDrive() {
+  var atual = (E.meta.parametros || {})['anexos.baseUrl'] || '';
+  var ehAdmin = E.meta.usuario.papel === 'ADMIN';
+  return '<section class="painel mb-6 p-4"><h3 class="text-sm font-semibold">Arquivos no OneDrive</h3>' +
+    '<p class="mt-1 text-xs text-paipe-suave">Os anexos, os e-mails originais e o card.json de cada card ficam na pasta <b>Rumi-Anexos</b> do OneDrive da empresa. ' +
+      'Abra essa pasta no OneDrive pelo navegador e cole aqui o endereço da barra de endereços.</p>' +
+    (ehAdmin ? '<div class="mt-3 flex gap-2"><input id="pfBaseAnexos" class="campo flex-1" value="' + esc(atual) + '" placeholder="https://empresa-my.sharepoint.com/personal/.../Documents/Rumi-Anexos" />' +
+      '<button class="botao-primario" onclick="pfSalvarBase()">Salvar</button></div>'
+      : '<p class="mt-2 text-sm">' + (atual ? esc(atual) : '<i>não configurado</i>') + '</p>') +
+    (atual ? '<p class="mt-2 text-xs text-emerald-700">Configurado. Os links dos arquivos já usam este endereço.</p>' : '') +
+  '</section>';
+}
+
+function pfSalvarBase() {
+  var v = el('pfBaseAnexos').value;
+  ocupado(true);
+  chamar('api_salvarBaseAnexos', v)
+    .then(function (r) {
+      ocupado(false);
+      E.meta.parametros['anexos.baseUrl'] = r.url;
+      E.pf.pipes = null;
+      aviso(r.url ? 'Endereço salvo. Os anexos já abrem pelo OneDrive.' : 'Endereço apagado.');
+      desenhar();
+    })
+    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+}
+
+// ------------------------------------- desvio: e-mails e dados do Pipefy
+
+/* Substitui a aba "Interações" do desvio: agora com os comentários, e-mails e
+   anexos que vieram do Pipefy. */
+function abaInteracoes(d) {
+  var podeEditar = E.meta.usuario.podeEditar;
+  var base = d.pipefy && d.pipefy.baseAnexos;
+  return '<section class="painel p-4">' +
+    '<h3 class="mb-3 text-sm font-semibold">Comentários (' + d.comentarios.length + ')</h3>' +
+    '<div class="space-y-3">' +
+      (d.comentarios.length ? d.comentarios.map(function (c) {
+        return '<div class="rounded-md bg-slate-50 p-3">' +
+          '<p class="text-xs font-semibold">' + esc(c.autor || 'Sistema') + ' <span class="font-normal text-paipe-suave">· ' + dataHora(c.criadoEm) +
+            (c.origem === 'PIPEFY' ? ' · no Pipefy' : '') + '</span></p>' +
+          '<p class="whitespace-pre-line text-sm">' + esc(c.texto) + '</p></div>';
+      }).join('') : '<p class="text-sm text-paipe-suave">Nenhum comentário.</p>') +
+    '</div>' +
+    (podeEditar ?
+      '<div class="mt-3"><textarea class="campo" rows="3" id="novoComentario" placeholder="Escreva um comentário…"></textarea>' +
+      '<button class="botao-primario mt-2" onclick="comentar()">Comentar</button></div>' : '') +
+    '</section>' +
+    (d.anexos.length ? pfAbaAnexos(d.anexos.map(function (a) {
+      return { nome: a.nome, url: a.url, tamanho: a.tamanho, origem: a.origem || 'anexo do card' };
+    }), base, '') : '') +
+    secaoEmailsDesvio(d);
+}
+
+function secaoEmailsDesvio(d) {
+  var emails = d.emails || [];
+  var base = d.pipefy && d.pipefy.baseAnexos;
+  return pfAbaEmails(emails, base, d.emailCard) +
+    (d.pipefy && d.pipefy.temDados ? '<section class="painel flex items-center gap-3 p-4"><p class="flex-1 text-sm text-paipe-suave">' +
+      'Todos os campos originais deste desvio no Pipefy, inclusive os que o Rumi não usa, estão guardados.</p>' +
+      '<button class="botao" onclick="abrirCardPipefy(\'' + esc(d.campos.codigo) + '\')">Ver dados originais do Pipefy</button></section>' : '');
+}
+
+// ------------------------------------------------ desvio: janela em 3 colunas
+
+/* Em que fase cada parte do formulário do desvio é preenchida. A coluna do
+   meio mostra a parte da fase atual; a da esquerda, as demais. */
+var DESVIO_FASE_ABAS = {
+  'Fase Inicial': ['pre'],
+  'Pré-Trabalhos': ['pre'],
+  'Plano de Ação': ['rca', 'plano'],
+  'Avaliação do RCA': ['rca'],
+  'Avaliação de Eficácia': ['eficacia'],
+  'Concluído': ['eficacia']
+};
+
+function conteudoAbaDesvio(aba, d) {
+  switch (aba) {
+    case 'inicial': return abaInicial();
+    case 'pre': return abaPre();
+    case 'rca': return abaRca();
+    case 'plano': return abaPlano(d);
+    case 'eficacia': return abaEficacia();
+    case 'historico': return abaHistorico(d);
+    default: return abaInteracoes(d);
+  }
+}
+
+function desenharDetalhe() {
+  if (!E.cardAberto) { el('camada').innerHTML = ''; return; }
+  var d = E.detalhe;
+  if (!d) { el('camada').innerHTML = rumiJanelaCarregando('fecharCard'); return; }
+  var c = d.campos;
+  var fases = E.meta.fases || [];
+  var fase = fases.filter(function (f) { return f.nome === c.fase; })[0] || { cor: '#64748b', nome: c.fase };
+  var podeEditar = E.meta.usuario.podeEditar;
+  var etiquetas = String(c.etiquetas || '').split('|').map(function (s) { return s.trim(); }).filter(String);
+  var noMeio = DESVIO_FASE_ABAS[c.fase] || [];
+  var abasEsq = ABAS_DETALHE.filter(function (a) { return noMeio.indexOf(a[0]) < 0; });
+  if (!abasEsq.some(function (a) { return a[0] === E.detalheAba; })) E.detalheAba = 'inicial';
+
+  // ---- esquerda
+  var esq = '<header class="border-b border-paipe-borda px-6 pb-0 pt-5">' +
+      '<div class="mb-2 flex flex-wrap items-center gap-1.5">' +
+        etiquetas.map(function (e) {
+          var et = ((E.meta && E.meta.etiquetas) || []).filter(function (x) { return x.nome === e; })[0];
+          return et ? '<span class="pilula" style="background:' + esc(et.cor) + ';color:' + esc(et.corTexto) + '">' + esc(e) + '</span>'
+            : '<span class="pilula bg-slate-100 text-slate-700">' + esc(e) + '</span>';
+        }).join('') +
+        (c.origem === 'PIPEFY' ? '<span class="pilula bg-slate-100 text-slate-500" title="Registro migrado do Pipefy">migrado</span>' : '') +
+      '</div>' +
+      '<h2 class="text-xl font-semibold leading-tight">#' + esc(c.codigo) + ' — ' + esc(c.titulo) + '</h2>' +
+      '<div class="mt-2 flex flex-wrap items-center gap-3 text-xs text-paipe-suave">' +
+        (c.responsaveis ? pfAvatares(c.responsaveis, 24) : '') +
+        (c.vencimentoFase ? '<span class="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-600">' + icone('calendario', 12) + ' ' + esc(seloVencimento(c.vencimentoFase)) + '</span>' : '') +
+        '<span>Criado em ' + dataHora(c.criadoEm) + ' por ' + esc(c.criador || '—') + ' · ocorrência em ' + dataHora(c.ocorridoEm) +
+          (Number(c.reaberturas) > 0 ? ' · reaberto ' + c.reaberturas + '×' : '') + '</span>' +
+      '</div>' +
+      '<nav class="mt-3 flex flex-wrap gap-1">' + abasEsq.map(function (a) {
+        return '<button onclick="irAbaDetalhe(\'' + a[0] + '\')" class="-mb-px border-b-2 px-3 py-2 text-[13px] font-medium transition ' +
+          (E.detalheAba === a[0] ? 'border-paipe-azul text-paipe-texto' : 'border-transparent text-paipe-suave hover:text-paipe-texto') + '">' + a[1] + '</button>';
+      }).join('') + '</nav>' +
+    '</header>' +
+    '<div class="flex flex-col gap-4 p-6">' + conteudoAbaDesvio(E.detalheAba, d) +
+      (d.lacunas.length ?
+        '<section class="painel border-amber-200 bg-amber-50 p-4">' +
+          '<h3 class="text-sm font-semibold text-amber-800">' + icone('alerta', 15) + ' Informação não disponível na migração</h3>' +
+          '<ul class="mt-2 space-y-1 text-xs text-amber-900">' + d.lacunas.map(function (g) {
+            return '<li><b>' + esc(g.campo) + '</b>: ' + esc(g.motivo) + (g.fonte ? ' <span class="text-amber-700">— origem: ' + esc(g.fonte) + '</span>' : '') + '</li>';
+          }).join('') + '</ul></section>' : '') +
+    '</div>';
+
+  // ---- meio: fase atual
+  var meio = '<div class="sticky top-0 z-10 flex items-center gap-2 border-b border-paipe-borda bg-slate-50 px-5 py-4">' +
+      '<span class="text-sm font-semibold">Fase atual</span>' +
+      '<span class="rounded px-1.5 py-0.5 text-[13px] font-semibold" style="background:' + esc(corClara(fase.cor)) + ';color:' + esc(fase.cor) + '">' + esc(c.fase) + '</span>' +
+      (fase.slaDias ? '<span class="ml-auto text-[11px] text-paipe-suave">SLA ' + fase.slaDias + ' dia(s)</span>' : '') +
+    '</div><div class="flex flex-col gap-4 p-5">' +
+      (noMeio.length ? noMeio.map(function (a) { return conteudoAbaDesvio(a, d); }).join('')
+        : '<p class="text-sm text-paipe-suave">Esta fase não tem campos próprios. Revise o formulário inicial e mova o card quando estiver pronto.</p>') +
+    '</div>';
+
+  // ---- direita
+  var permitidas = {};
+  (d.transicoes || []).forEach(function (t) { permitidas[t.para] = !!t.permitida; });
+  var dir = '<div class="flex items-center justify-end gap-1 border-b border-paipe-borda px-3 py-3">' +
+      '<button class="rounded p-1.5 hover:bg-slate-100" title="Fechar (Esc)" onclick="fecharCard()">' + icone('fechar', 18) + '</button>' +
+    '</div><div class="flex flex-col gap-5 p-4">' +
+      (podeEditar ? '<div class="flex gap-2">' + (E.editando
+        ? '<button class="botao flex-1 justify-center" onclick="alternarEdicao(false)">Cancelar</button><button class="botao-primario flex-1 justify-center" onclick="salvarDesvio()">Salvar</button>'
+        : '<button class="botao w-full justify-center" onclick="alternarEdicao(true)">' + icone('lapis', 15) + ' Editar</button>') + '</div>' : '') +
+      (podeEditar && (d.transicoes || []).length ? '<div><p class="mb-2 text-sm font-semibold">Mover card para fase</p>' +
+        rumiBotoesMover(fases, c.fase, 'moverDaTela', permitidas) + '</div>' : '') +
+      '<div class="space-y-3 text-xs">' +
+        (c.responsaveis ? '<div><p class="rotulo">Responsáveis</p><p class="text-sm">' + esc(c.responsaveis) + '</p></div>' : '') +
+        (c.vencimentoFase ? '<div><p class="rotulo">Vencimento da fase</p><p class="text-sm">' + dataHora(c.vencimentoFase) + '</p></div>' : '') +
+        (c.prazoFinalPlano ? '<div><p class="rotulo">Prazo final do plano</p><p class="text-sm">' + dataCurta(c.prazoFinalPlano) + (c.statusPlano ? ' · ' + esc(c.statusPlano) : '') + '</p></div>' : '') +
+        (c.unidade ? '<div><p class="rotulo">Unidade</p><p class="text-sm">' + esc(c.unidade) + '</p></div>' : '') +
+        (c.criticidade ? '<div><p class="rotulo">Criticidade</p><p class="text-sm">' + esc(c.criticidade) + '</p></div>' : '') +
+      '</div>' +
+    '</div>';
+
+  el('camada').innerHTML = rumiJanela(esq, meio, dir, 'fecharCard');
+}
+
+// ======================================= memória no navegador (velocidade)
+/*
+ * As telas de consulta (quadro, lista, painéis, pipes, cards) ficam guardadas
+ * neste navegador. Ao voltar a uma tela, ela aparece na hora com o que está
+ * guardado e o Rumi confere em segundo plano se algo mudou; se mudou, a tela se
+ * atualiza sozinha. Qualquer gravação feita aqui (salvar, mover, comentar...)
+ * apaga a memória, para a próxima leitura vir fresca do servidor.
+ */
+var RUMI_LEITURAS = ['api_meta', 'api_quadro', 'api_lista', 'api_kpi', 'api_acoes', 'api_relatorios',
+  'api_pipefyPipes', 'api_pipefyCards', 'api_pipefyCard', 'api_desvio'];
+var RUMI_ESCRITA = /salvar|mover|criar|comentar|excluir|definir|revogar|trocar|marcar|importar|enviar|verificar|login|cadastro|senha/i;
+var RUMI_FRESCO_MS = 15000;
+var rumiMemoria = {};
+var rumiChamarRede = chamar;
+
+function rumiPrefixo() {
+  var t = '';
+  try { t = typeof tokenAtual === 'function' ? (tokenAtual() || '') : ''; } catch (e) { t = ''; }
+  return 'rumi.m.' + (t ? t.slice(-16) : 'g') + '.';
+}
+
+function rumiLer(chave) {
+  if (rumiMemoria[chave]) return rumiMemoria[chave];
+  try {
+    var s = window.localStorage.getItem(chave);
+    if (s) { rumiMemoria[chave] = JSON.parse(s); return rumiMemoria[chave]; }
+  } catch (e) { /* sem localStorage: fica só na memória da página */ }
+  return null;
+}
+
+function rumiGravar(chave, valor) {
+  var item = { t: Date.now(), v: valor };
+  rumiMemoria[chave] = item;
+  var s;
+  try { s = JSON.stringify(item); } catch (e) { return; }
+  if (s.length > 2500000) return;
+  try { window.localStorage.setItem(chave, s); }
+  catch (e) {
+    rumiLimparMemoria(true);
+    try { window.localStorage.setItem(chave, s); } catch (e2) { /* cheio: fica só na página */ }
+  }
+}
+
+function rumiLimparMemoria(soDisco) {
+  if (!soDisco) rumiMemoria = {};
+  try {
+    var apagar = [];
+    for (var i = 0; i < window.localStorage.length; i++) {
+      var k = window.localStorage.key(i);
+      if (k && k.indexOf('rumi.m.') === 0) apagar.push(k);
+    }
+    apagar.forEach(function (k) { window.localStorage.removeItem(k); });
+  } catch (e) { /* nada a fazer */ }
+}
+
+/** A pessoa está escrevendo em algum campo? Redesenhar agora apagaria o que ela digitou. */
+function rumiDigitando() {
+  var a = document.activeElement;
+  return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName || '');
+}
+
+/** Atualiza a tela quando a conferência em segundo plano traz algo novo. */
+function rumiAtualizarTela(nome, args, novo) {
+  try {
+    // quem está digitando (comentário, busca, formulário) não é interrompido:
+    // o dado novo fica guardado e aparece na próxima ação
+    var livre = !rumiDigitando();
+    if (nome === 'api_pipefyCard') {
+      if (E.pfCard && E.pfCard.codigo === String(args[1]) && !E.pfCard.editando && livre) { E.pfCard.dados = novo; desenharCardPipefy(); }
+      return;
+    }
+    if (nome === 'api_desvio') {
+      if (E.cardAberto && String(E.cardAberto) === String(args[1]) && !E.editando && livre) { E.detalhe = novo; desenharDetalhe(); }
+      return;
+    }
+    if (nome === 'api_pipefyCards') {
+      if (E.pf.atual === args[1]) { E.pf.cards = novo; if (ehModoPipe() && livre) desenhar(); }
+      return;
+    }
+    if (nome === 'api_pipefyPipes') { E.pf.pipes = novo.pipes || []; if ((ehInicio() || ehModoPipe()) && livre) desenhar(); return; }
+    if (nome === 'api_meta') { E.meta = novo; if (livre) desenhar(); return; }
+    if (livre && !E.cardAberto && !E.pfCard && typeof carregarAba === 'function') carregarAba();
+  } catch (e) { /* a próxima navegação mostra o dado novo */ }
+}
+
+chamar = function (nome) {
+  var args = Array.prototype.slice.call(arguments);
+  if (RUMI_ESCRITA.test(nome)) { rumiLimparMemoria(); return rumiChamarRede.apply(null, args); }
+  if (RUMI_LEITURAS.indexOf(nome) < 0) return rumiChamarRede.apply(null, args);
+  var chave = rumiPrefixo() + JSON.stringify(args);
+  var guardado = rumiLer(chave);
+  var buscar = function () {
+    return rumiChamarRede.apply(null, args).then(function (r) { rumiGravar(chave, r); return r; });
+  };
+  if (!guardado) return buscar();
+  if (Date.now() - guardado.t > RUMI_FRESCO_MS) {
+    buscar().then(function (novo) {
+      if (JSON.stringify(novo) !== JSON.stringify(guardado.v)) rumiAtualizarTela(nome, args, novo);
+    }).catch(function () { /* fica o que estava guardado */ });
+  }
+  return Promise.resolve(guardado.v);
+};
+
+// ============================================ criar conta e esqueci a senha
+/* Telas de entrada do site publicado (no GitHub). Dentro da planilha quem
+   autentica é a conta Google e estas telas não aparecem. */
+
+function rumiLinksLogin() {
+  return '<div class="mt-4 flex items-center justify-between text-xs">' +
+    '<button class="text-paipe-azul hover:underline" onclick="mostrarEsqueci()">Esqueci minha senha</button>' +
+    '<button class="text-paipe-azul hover:underline" onclick="mostrarCadastro()">Criar minha conta</button></div>';
+}
+
+function rumiCampoEntrada(id, rotulo, tipo, extra) {
+  return '<label class="rotulo">' + rotulo + '</label><input class="campo mb-3" id="' + id + '" type="' + (tipo || 'text') + '" ' + (extra || '') + ' />';
+}
+
+function rumiCaixaErro() {
+  return '<p id="loginErro" class="mb-3 hidden rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"></p>';
+}
+
+function rumiTopoEntrada(titulo, texto) {
+  return '<p class="text-3xl font-bold lowercase tracking-tight text-paipe-roxo">rumi</p>' +
+    '<p class="mt-3 text-xl font-semibold">' + titulo + '</p><p class="mb-5 text-sm text-paipe-suave">' + texto + '</p>';
+}
+
+function rumiBotao(id, rotulo, acao) {
+  var b = el(id);
+  b.addEventListener('click', function () {
+    if (b.disabled) return;
+    b.disabled = true;
+    var antes = b.textContent;
+    b.textContent = 'Aguarde…';
+    Promise.resolve().then(acao).catch(function (e) { erroLogin(e.message); }).then(function () {
+      if (document.body.contains(b)) { b.disabled = false; b.textContent = antes; }
+    });
+  });
+}
+
+function mostrarCadastro() {
+  telaCentral(rumiTopoEntrada('Criar minha conta', 'Use o seu e-mail da empresa. Vamos mandar um código para confirmar que o e-mail é seu.') +
+    rumiCampoEntrada('cdNome', 'Nome completo', 'text', 'autocomplete="name"') +
+    rumiCampoEntrada('cdEmail', 'E-mail da empresa', 'email', 'autocomplete="email"') +
+    rumiCampoEntrada('cdSenha', 'Senha (mínimo 8 caracteres)', 'password', 'autocomplete="new-password"') +
+    rumiCampoEntrada('cdRepete', 'Repita a senha', 'password', 'autocomplete="new-password"') +
+    rumiCaixaErro() +
+    '<button class="botao-primario w-full justify-center" id="cdBotao">Enviar código</button>' +
+    '<button class="botao mt-2 w-full justify-center" onclick="mostrarLogin(\'\')">Voltar</button>');
+  rumiBotao('cdBotao', 'Enviar código', function () {
+    var nome = el('cdNome').value.trim(), email = el('cdEmail').value.trim().toLowerCase(), senha = el('cdSenha').value;
+    if (senha.length < 8) throw new Error('A senha precisa ter pelo menos 8 caracteres.');
+    if (senha !== el('cdRepete').value) throw new Error('As duas senhas não são iguais.');
+    return enviarApi('cadastroIniciar', { nome: nome, email: email, senha: senha }).then(function () { mostrarCodigoCadastro(email); });
+  });
+  el('cdNome').focus();
+}
+
+function mostrarCodigoCadastro(email) {
+  telaCentral(rumiTopoEntrada('Digite o código', 'Enviamos um código de 6 números para <b>' + esc(email) + '</b>. Ele chega em instantes; confira também a caixa de spam.') +
+    rumiCampoEntrada('cdCodigo', 'Código', 'text', 'inputmode="numeric" maxlength="6" autocomplete="one-time-code"') +
+    rumiCaixaErro() +
+    '<button class="botao-primario w-full justify-center" id="cdConfirmar">Confirmar e entrar</button>' +
+    '<button class="botao mt-2 w-full justify-center" onclick="mostrarCadastro()">Voltar</button>');
+  rumiBotao('cdConfirmar', 'Confirmar e entrar', function () {
+    return enviarApi('cadastroConfirmar', { email: email, codigo: el('cdCodigo').value.trim() }).then(function (r) {
+      guardarToken(r.token);
+      aviso('Conta criada. Bem-vindo ao Rumi!', 'ok');
+      iniciar();
+    });
+  });
+  el('cdCodigo').focus();
+}
+
+function mostrarEsqueci() {
+  telaCentral(rumiTopoEntrada('Esqueci minha senha', 'Informe o seu e-mail. Se ele tiver conta no Rumi, você recebe um código para criar uma senha nova.') +
+    rumiCampoEntrada('esEmail', 'E-mail', 'email', 'autocomplete="email"') +
+    rumiCaixaErro() +
+    '<button class="botao-primario w-full justify-center" id="esBotao">Enviar código</button>' +
+    '<button class="botao mt-2 w-full justify-center" onclick="mostrarLogin(\'\')">Voltar</button>');
+  rumiBotao('esBotao', 'Enviar código', function () {
+    var email = el('esEmail').value.trim().toLowerCase();
+    return enviarApi('senhaEsqueci', { email: email }).then(function () { mostrarCodigoSenha(email); });
+  });
+  el('esEmail').focus();
+}
+
+function mostrarCodigoSenha(email) {
+  telaCentral(rumiTopoEntrada('Criar uma senha nova', 'Se <b>' + esc(email) + '</b> tiver conta, o código já está a caminho (confira também o spam).') +
+    rumiCampoEntrada('esCodigo', 'Código', 'text', 'inputmode="numeric" maxlength="6" autocomplete="one-time-code"') +
+    rumiCampoEntrada('esNova', 'Nova senha (mínimo 8 caracteres)', 'password', 'autocomplete="new-password"') +
+    rumiCampoEntrada('esRepete', 'Repita a nova senha', 'password', 'autocomplete="new-password"') +
+    rumiCaixaErro() +
+    '<button class="botao-primario w-full justify-center" id="esSalvar">Salvar e entrar</button>' +
+    '<button class="botao mt-2 w-full justify-center" onclick="mostrarEsqueci()">Voltar</button>');
+  rumiBotao('esSalvar', 'Salvar e entrar', function () {
+    var nova = el('esNova').value;
+    if (nova.length < 8) throw new Error('A nova senha precisa ter pelo menos 8 caracteres.');
+    if (nova !== el('esRepete').value) throw new Error('As duas senhas não são iguais.');
+    return enviarApi('senhaRedefinir', { email: email, codigo: el('esCodigo').value.trim(), senhaNova: nova }).then(function (r) {
+      guardarToken(r.token);
+      aviso('Senha alterada.', 'ok');
+      iniciar();
+    });
+  });
+  el('esCodigo').focus();
+}
+
+
+// ================================ KANBAN ====================================
+
+function telaKanban() {
+  if (!E.quadro) return vazio('Carregando o quadro…');
+  var podeEditar = E.meta.usuario.podeEditar;
+
+  return '<div class="rolagem flex min-h-0 flex-1 gap-3 overflow-x-auto px-5 py-4">' +
+    E.quadro.colunas.map(function (c) {
+      return '<section class="group flex w-[310px] shrink-0 flex-col rounded-lg border border-paipe-borda bg-slate-50/70 transition" ' +
+        'data-fase="' + esc(c.fase.nome) + '">' +
+        '<header class="rounded-t-lg border-b border-paipe-borda bg-white px-3 py-2" style="border-top:3px solid ' + esc(c.fase.cor) + '">' +
+          '<div class="flex flex-wrap items-center gap-x-2 gap-y-1">' +
+            '<span class="whitespace-nowrap rounded px-1.5 py-0.5 text-[13px] font-semibold" ' +
+              'style="background:' + esc(corClara(c.fase.cor)) + ';color:' + esc(c.fase.cor) + '">' + esc(c.fase.nome) + '</span>' +
+            '<span class="text-[13px] font-semibold text-slate-600">' + c.total + '</span>' +
+            (c.atrasados ? '<span class="ml-auto inline-flex items-center gap-1 text-[12px] font-semibold text-amber-600" title="' + c.atrasados + ' card(s) atrasado(s)">' + icone('relogio', 13) + ' ' + c.atrasados + '</span>' : '') +
+          '</div>' +
+          (c.fase.slaDias ? '<p class="mt-0.5 text-[11px] text-paipe-suave">SLA ' + c.fase.slaDias + ' dia(s)</p>' : '') +
+        '</header>' +
+        '<div class="rolagem flex max-h-[calc(100vh-290px)] flex-1 flex-col gap-2 overflow-y-auto p-2" data-coluna="' + esc(c.fase.nome) + '">' +
+          (c.cards.length ? c.cards.map(function (d) { return cardHtml(d, c.fase.final, podeEditar); }).join('') :
+            '<p class="px-2 py-6 text-center text-xs text-paipe-suave">' +
+            (c.fase.ordem === 1 ? 'Aqui chegam os cards criados para este pipe.' : 'Nenhum card nesta fase com os filtros atuais.') + '</p>') +
+          (c.cards.length < c.total ?
+            '<button class="botao justify-center" onclick="carregarMais(\'' + esc(c.fase.nome) + '\', ' + c.cards.length + ')">Carregar mais (' + (c.total - c.cards.length) + ' restantes)</button>' : '') +
+        '</div>' +
+      '</section>';
+    }).join('') +
+    '</div>';
+}
+
+function cardHtml(d, faseFinal, podeEditar) {
+  var etiquetas = (d.etiquetas || []).map(function (nome) {
+    var e = ((E.meta && E.meta.etiquetas) || []).filter(function (x) { return x.nome === nome; })[0] ||
+      { cor: '#e2e8f0', corTexto: '#0f172a' };
+    return '<span class="pilula" style="background:' + esc(e.cor) + ';color:' + esc(e.corTexto) + '">' + esc(nome) + '</span>';
+  }).join('');
+
+  var contador = function (ico, cor, valor, titulo) {
+    if (valor === null || valor === undefined) return '';
+    return '<span class="inline-flex items-center gap-1 font-medium ' + cor + '" title="' + titulo + '">' + icone(ico, 12) + ' ' + valor + 'd</span>';
+  };
+
+  return '<article class="card-desvio' + (faseFinal ? ' opacity-60' : '') + '" ' +
+    (podeEditar ? 'draggable="true" ' : '') + 'data-codigo="' + esc(d.codigo) + '" onclick="abrirCard(\'' + esc(d.codigo) + '\')">' +
+    (etiquetas ? '<div class="mb-2 flex flex-wrap gap-1">' + etiquetas + '</div>' : '') +
+    '<h3 class="text-[13px] font-semibold leading-snug ' + (faseFinal ? 'text-slate-400' : 'text-slate-800') + '">#' + esc(d.codigo) + ' - ' + esc(d.titulo) + '</h3>' +
+    (d.atrasado ? '<span class="mt-2 inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800">' + icone('alerta', 11) + ' Atrasado</span>' : '') +
+    '<dl class="mt-2 space-y-1.5">' +
+      linhaCard('calendario', 'DATA E HORA DA OCORRÊNCIA:', dataHora(d.ocorridoEm)) +
+      (d.responsavelPreenchimento ? linhaCard('usuario', 'RESPONSÁVEL PELO PREENCHIMENTO:', d.responsavelPreenchimento) : '') +
+    '</dl>' +
+    (d.vencimentoEm ?
+      '<div class="mt-2 flex items-center gap-2 text-[11px]">' +
+        '<span class="text-paipe-suave">' + icone('calendario', 12) + '</span>' +
+        '<span class="rounded px-1.5 py-0.5 font-semibold ' + (d.atrasado ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-600') + '">' + esc(seloVencimento(d.vencimentoEm)) + '</span>' +
+        '<span class="text-paipe-suave">' + esc(distancia(d.vencimentoEm)) + '</span>' +
+      '</div>' : '') +
+    (d.acoes ? '<div class="mt-2 flex items-center gap-3 text-[11px] text-paipe-suave"><span class="inline-flex items-center gap-1">' + icone('check', 12) + ' ' + d.acoes + '</span></div>' : '') +
+    '<div class="mt-2 flex items-center gap-3 border-t border-slate-100 pt-2 text-[11px]">' +
+      contador('relogio', 'text-amber-600', d.diasTotais, 'Dias desde a criação') +
+      contador('relogio', 'text-sky-600', d.diasNaFase, 'Dias nesta fase') +
+      contador('atualizar', 'text-emerald-600', d.diasSemAtualizacao, 'Dias sem atualização') +
+    '</div>' +
+  '</article>';
+}
+
+function linhaCard(ico, rotulo, valor) {
+  return '<div class="flex gap-1.5">' +
+    '<span class="mt-0.5 text-paipe-suave">' + icone(ico, 12) + '</span>' +
+    '<div class="min-w-0">' +
+      '<dt class="text-[10px] font-semibold uppercase leading-3 tracking-wide text-paipe-suave">' + rotulo + '</dt>' +
+      '<dd class="truncate text-[12px] text-slate-700">' + esc(valor) + '</dd>' +
+    '</div></div>';
+}
+
+function carregarMais(fase, jaCarregados) {
+  event.stopPropagation();
+  ocupado(true);
+  chamar('api_colunaKanban', fase, filtrosAtivos(), jaCarregados, 25)
+    .then(function (r) {
+      E.quadro.colunas.forEach(function (c) {
+        if (c.fase.nome === fase) c.cards = c.cards.concat(r.cards);
+      });
+      ocupado(false);
+      desenhar();
+    })
+    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+}
+
+/** Arrastar e soltar entre colunas, respeitando as transições do fluxo. */
+function ligarArrastar() {
+  if (!E.meta.usuario.podeEditar) return;
+  var arrastando = null;
+
+  document.querySelectorAll('[data-codigo]').forEach(function (card) {
+    card.addEventListener('dragstart', function (ev) {
+      arrastando = { codigo: card.dataset.codigo, fase: card.closest('[data-fase]').dataset.fase };
+      ev.dataTransfer.setData('text/plain', card.dataset.codigo);
+      ev.dataTransfer.effectAllowed = 'move';
+    });
+  });
+
+  document.querySelectorAll('[data-coluna]').forEach(function (coluna) {
+    var secao = coluna.closest('[data-fase]');
+    coluna.addEventListener('dragover', function (ev) {
+      if (!arrastando || !permitida(arrastando.fase, secao.dataset.fase)) return;
+      ev.preventDefault();
+      secao.classList.add('border-paipe-azul', 'bg-blue-50/60');
+    });
+    coluna.addEventListener('dragleave', function () {
+      secao.classList.remove('border-paipe-azul', 'bg-blue-50/60');
+    });
+    coluna.addEventListener('drop', function (ev) {
+      ev.preventDefault();
+      secao.classList.remove('border-paipe-azul', 'bg-blue-50/60');
+      if (!arrastando) return;
+      var destino = secao.dataset.fase;
+      var origem = arrastando.fase;
+      var codigo = arrastando.codigo;
+      arrastando = null;
+      if (origem === destino) return;
+      if (!permitida(origem, destino)) {
+        aviso('Transição de "' + origem + '" para "' + destino + '" não é permitida pelo fluxo.', 'erro');
+        return;
+      }
+      moverCard(codigo, destino);
+    });
+  });
+}
+
+function permitida(de, para) {
+  var papel = E.meta.usuario.papel;
+  return (E.meta.transicoes || []).some(function (t) {
+    return t.de === de && t.para === para && t.perfis.indexOf(papel) >= 0;
+  });
+}
+
+function moverCard(codigo, fase) {
+  ocupado(true);
+  chamar('api_moverFase', codigo, fase, '')
+    .then(function () {
+      aviso('Card ' + codigo + ' movido para ' + fase + '.', 'ok');
+      return carregarAba();
+    })
+    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+}
+
+// ================================= LISTA ====================================
+
+var ORDENS = [
+  ['recentes', 'Mais recentes'], ['antigos', 'Mais antigos'], ['codigo', 'Código'],
+  ['titulo', 'Título'], ['vencimento', 'Vencimento'], ['ocorrencia', 'Data da ocorrência']
+];
+
+function telaLista() {
+  if (!E.lista) return vazio('Carregando…');
+  var l = E.lista;
+  return '<div class="flex items-center gap-3 px-5 pt-4">' +
+      '<p class="text-sm text-paipe-suave">' + num(l.total) + ' desvio(s) encontrados</p>' +
+      '<div class="ml-auto flex items-center gap-2">' +
+        '<select class="campo w-52 py-1.5" onchange="E.listaOrdem=this.value;carregarAba(true)">' +
+          ORDENS.map(function (o) {
+            return '<option value="' + o[0] + '"' + (E.listaOrdem === o[0] ? ' selected' : '') + '>Ordenar por: ' + o[1] + '</option>';
+          }).join('') +
+        '</select>' +
+        '<button class="botao" onclick="exportar(\'geral\')">' + icone('baixar', 15) + ' Exportar</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="rolagem m-5 flex-1 overflow-auto rounded-lg border border-paipe-borda bg-white">' +
+      '<table class="tabela"><thead><tr>' +
+        ['Código', 'Título', 'Fase', 'Unidade', 'Categoria', 'Criticidade', 'Ocorrência', 'Vencimento', 'Situação', 'Ações']
+          .map(function (c) { return '<th>' + c + '</th>'; }).join('') +
+      '</tr></thead><tbody>' +
+      (l.itens.length ? l.itens.map(function (d) {
+        return '<tr class="cursor-pointer" onclick="abrirCard(\'' + esc(d.codigo) + '\')">' +
+          '<td class="font-mono text-xs">' + esc(d.codigo) + '</td>' +
+          '<td class="max-w-md truncate font-medium">' + esc(d.titulo) + '</td>' +
+          '<td><span class="pilula" style="background:' + esc(corClara(d.fase.cor)) + ';color:' + esc(d.fase.cor) + '">' + esc(d.fase.nome) + '</span></td>' +
+          '<td>' + esc(d.unidade || '—') + '</td>' +
+          '<td class="max-w-[180px] truncate">' + esc(d.categoria || '—') + '</td>' +
+          '<td>' + esc(d.criticidade || '—') + '</td>' +
+          '<td class="whitespace-nowrap">' + dataHora(d.ocorridoEm) + '</td>' +
+          '<td class="whitespace-nowrap">' + dataCurta(d.vencimentoEm) + '</td>' +
+          '<td><span class="pilula ' + (d.fase.final ? 'bg-slate-100 text-slate-600' : d.atrasado ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700') + '">' +
+            (d.fase.final ? 'Concluído' : d.atrasado ? 'Atrasado' : 'No prazo') + '</span></td>' +
+          '<td class="text-xs text-paipe-suave">' + d.acoes + ' (' + d.acoesAtrasadas + ' atrasadas)</td>' +
+        '</tr>';
+      }).join('') : '<tr><td colspan="10" class="py-10 text-center text-paipe-suave">Nenhum desvio com os filtros atuais.</td></tr>') +
+      '</tbody></table>' +
+    '</div>' +
+    paginacao(l.pagina, l.paginas, 'E.listaPagina');
+}
+
+function paginacao(pagina, paginas, variavel) {
+  return '<div class="flex items-center justify-center gap-3 pb-5">' +
+    '<button class="botao" ' + (pagina <= 1 ? 'disabled' : '') + ' onclick="' + variavel + '=' + (pagina - 1) + ';carregarAba()">Anterior</button>' +
+    '<span class="text-sm text-paipe-suave">Página ' + pagina + ' de ' + paginas + '</span>' +
+    '<button class="botao" ' + (pagina >= paginas ? 'disabled' : '') + ' onclick="' + variavel + '=' + (pagina + 1) + ';carregarAba()">Próxima</button>' +
+    '</div>';
+}
+
+function vazio(texto) {
+  return '<div class="grid flex-1 place-items-center"><p class="text-sm text-paipe-suave">' + esc(texto) + '</p></div>';
+}
+
+// ============================= GESTÃO DE AÇÕES ==============================
+
+function telaAcoes() {
+  if (!E.acoes) return vazio('Carregando ações…');
+  var a = E.acoes;
+  var sit = [['', 'Todas'], ['ABERTAS', 'Em aberto'], ['ATRASADAS', 'Atrasadas'], ['CONCLUIDAS', 'Concluídas']];
+  return '<div class="rolagem flex-1 overflow-y-auto p-6">' +
+    '<h2 class="mb-1 text-lg font-semibold">Gestão de ações</h2>' +
+    '<p class="mb-4 text-sm text-paipe-suave">' + num(a.total) + ' ação(ões) encontradas</p>' +
+    '<div class="mb-4 flex flex-wrap items-end gap-3">' +
+      '<div><label class="rotulo">Situação</label><select class="campo w-44 py-1.5" onchange="E.acoesFiltro.situacao=this.value;E.acoesFiltro.pagina=1;carregarAba()">' +
+        sit.map(function (s) {
+          return '<option value="' + s[0] + '"' + (E.acoesFiltro.situacao === s[0] ? ' selected' : '') + '>' + s[1] + '</option>';
+        }).join('') + '</select></div>' +
+      '<div><label class="rotulo">Responsável</label><input class="campo w-52 py-1.5" value="' + esc(E.acoesFiltro.responsavel || '') + '" onchange="E.acoesFiltro.responsavel=this.value;E.acoesFiltro.pagina=1;carregarAba()" /></div>' +
+      '<div><label class="rotulo">Unidade</label><select class="campo w-56 py-1.5" onchange="E.acoesFiltro.unidade=this.value;E.acoesFiltro.pagina=1;carregarAba()">' +
+        '<option value="">Todas</option>' +
+        (E.meta.unidades || []).map(function (u) {
+          return '<option value="' + esc(u.nome) + '"' + (E.acoesFiltro.unidade === u.nome ? ' selected' : '') + '>' + esc(u.nome) + '</option>';
+        }).join('') + '</select></div>' +
+    '</div>' +
+    '<div class="painel overflow-hidden"><table class="tabela"><thead><tr>' +
+      ['Desvio', 'Nº', 'Ação', 'Tipo', 'Responsável', 'Prazo', 'Conclusão', 'Situação'].map(function (c) { return '<th>' + c + '</th>'; }).join('') +
+    '</tr></thead><tbody>' +
+    a.itens.map(function (i) {
+      return '<tr class="cursor-pointer" onclick="abrirCard(\'' + esc(i.codigo) + '\')">' +
+        '<td><p class="font-mono text-xs">' + esc(i.codigo) + '</p><p class="max-w-xs truncate text-xs text-paipe-suave">' + esc(i.desvio.titulo) + '</p></td>' +
+        '<td>' + i.seq + '</td>' +
+        '<td class="max-w-sm truncate">' + esc(i.acao || '—') + '</td>' +
+        '<td class="text-xs">' + esc(i.tipo || '—') + '</td>' +
+        '<td class="text-xs">' + esc(i.responsaveis || '—') + '</td>' +
+        '<td class="whitespace-nowrap">' + dataCurta(i.prazo) + '</td>' +
+        '<td class="whitespace-nowrap">' + dataCurta(i.concluidoEm) + '</td>' +
+        '<td><span class="pilula ' + (i.concluidoEm ? 'bg-emerald-100 text-emerald-700' : i.atrasada ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800') + '">' +
+          (i.concluidoEm ? 'Concluída' : i.atrasada ? 'Atrasada ' + i.diasAtraso + 'd' : 'Em aberto') + '</span></td>' +
+      '</tr>';
+    }).join('') +
+    '</tbody></table></div>' +
+    paginacao(a.pagina, a.paginas, 'E.acoesFiltro.pagina') +
+    '</div>';
+}
+
+// ================================ PAINÉIS ===================================
+
+function telaPaineis() {
+  if (!E.kpi) return vazio('Calculando indicadores…');
+  var k = E.kpi;
+
+  var indicador = function (rotulo, valor, cor, detalhe) {
+    return '<div class="painel p-4">' +
+      '<p class="text-xs font-semibold uppercase tracking-wide text-paipe-suave">' + rotulo + '</p>' +
+      '<p class="mt-1 text-2xl font-bold ' + (cor || '') + '">' + valor + '</p>' +
+      (detalhe ? '<p class="text-[11px] text-paipe-suave">' + esc(detalhe) + '</p>' : '') +
+      '</div>';
+  };
+
+  var quadro = function (titulo, descricao, corpo) {
+    return '<section class="painel p-4"><h3 class="text-sm font-semibold">' + titulo + '</h3>' +
+      (descricao ? '<p class="mb-2 text-xs text-paipe-suave">' + descricao + '</p>' : '') + corpo + '</section>';
+  };
+
+  return '<div class="rolagem flex-1 overflow-y-auto p-5"><div class="flex flex-col gap-5">' +
+    '<section class="grid gap-3 md:grid-cols-3 xl:grid-cols-6">' +
+      indicador('Total de desvios', num(k.totais.desvios)) +
+      indicador('Em aberto', num(k.totais.abertos), 'text-amber-600') +
+      indicador('Concluídos', num(k.totais.concluidos), 'text-emerald-600') +
+      indicador('Atrasados', num(k.totais.atrasados), 'text-red-600') +
+      indicador('% conclusão', pct(k.totais.percentualConclusao)) +
+      indicador('Tempo médio (dias)', num(k.tempoTratamento.mediaDias, 1), '',
+        'mediana ' + num(k.tempoTratamento.medianaDias, 1) + ' · n=' + k.tempoTratamento.amostra) +
+    '</section>' +
+    '<section class="grid gap-3 md:grid-cols-3 xl:grid-cols-6">' +
+      indicador('Ações cadastradas', num(k.acoes.total)) +
+      indicador('Ações concluídas', num(k.acoes.concluidas), 'text-emerald-600') +
+      indicador('Ações atrasadas', num(k.acoes.atrasadas), 'text-red-600') +
+      indicador('% ações concluídas', pct(k.acoes.percentualConclusao)) +
+      indicador('Eficácia das ações', pct(k.acoes.eficacia), '', k.totais.reabertos + ' desvio(s) reaberto(s)') +
+      indicador('Concluídos com alerta', num(k.totais.concluidosComAlerta)) +
+    '</section>' +
+    '<div class="grid gap-4 xl:grid-cols-2">' +
+      quadro('Desvios por fase', 'Quantidade atual e tempo médio de permanência', barrasFase(k.porFase)) +
+      quadro('Evolução mensal', 'Desvios criados e concluídos por mês', linhaTempo(k.linhaTempo)) +
+      quadro('Desvios por unidade', '', barras(k.porUnidade, '#2563eb')) +
+      quadro('Desvios por criticidade', '', barras(k.porCriticidade, '#f97316')) +
+      quadro('Top categorias', '', tabelaSimples(['Categoria', 'Desvios'], k.porCategoria.slice(0, 12).map(function (c) { return [c.nome, num(c.total)]; }))) +
+      quadro('Reincidência', 'Combinações categoria × área com mais de um registro',
+        tabelaSimples(['Categoria', 'Área', 'Ocorrências'], k.reincidencia.slice(0, 12).map(function (r) { return [r.categoria, r.area, num(r.total)]; }))) +
+    '</div>' +
+    '<div><button class="botao" onclick="irPara(\'acoes\')">' + icone('seta', 15) + ' Abrir a gestão de ações</button></div>' +
+    '</div></div>';
+}
+
+/** Barras horizontais proporcionais. */
+function barras(itens, cor) {
+  if (!itens || !itens.length) return '<p class="text-sm text-paipe-suave">Sem dados.</p>';
+  var max = Math.max.apply(null, itens.map(function (i) { return i.total; }));
+  return '<div class="space-y-2">' + itens.slice(0, 10).map(function (i) {
+    var largura = max ? Math.max((i.total / max) * 100, 2) : 0;
+    return '<div>' +
+      '<div class="flex justify-between text-xs"><span class="truncate pr-2">' + esc(i.nome) + '</span><span class="font-semibold">' + num(i.total) + '</span></div>' +
+      '<div class="h-2.5 w-full rounded bg-slate-100"><div class="h-2.5 rounded" style="width:' + largura + '%;background:' + esc(i.cor || cor) + '"></div></div>' +
+      '</div>';
+  }).join('') + '</div>';
+}
+
+/** Barras por fase, com o tempo médio ao lado. */
+function barrasFase(fases) {
+  var max = Math.max.apply(null, fases.map(function (f) { return f.total; }).concat([1]));
+  return '<div class="space-y-2">' + fases.map(function (f) {
+    var largura = Math.max((f.total / max) * 100, 2);
+    return '<div>' +
+      '<div class="flex justify-between text-xs">' +
+        '<span class="truncate pr-2">' + esc(f.nome) + '</span>' +
+        '<span><b>' + num(f.total) + '</b> <span class="text-paipe-suave">· média ' + num(f.tempoMedioDias, 1) + ' d (n=' + f.amostraTempo + ')</span></span>' +
+      '</div>' +
+      '<div class="h-2.5 w-full rounded bg-slate-100"><div class="h-2.5 rounded" style="width:' + largura + '%;background:' + esc(f.cor) + '"></div></div>' +
+      '</div>';
+  }).join('') + '</div>';
+}
+
+/** Gráfico de linha em SVG: criados x concluídos por mês. */
+function linhaTempo(dados) {
+  if (!dados || dados.length < 2) return '<p class="text-sm text-paipe-suave">Sem dados suficientes.</p>';
+  var larg = 560, alt = 220, pad = 30;
+  var max = Math.max.apply(null, dados.map(function (d) { return Math.max(d.criados, d.concluidos); }).concat([1]));
+  var ponto = function (i, v) {
+    var x = pad + (i / (dados.length - 1)) * (larg - pad * 2);
+    var y = alt - pad - (v / max) * (alt - pad * 2);
+    return x.toFixed(1) + ',' + y.toFixed(1);
+  };
+  var serie = function (campo, cor) {
+    return '<polyline fill="none" stroke="' + cor + '" stroke-width="2" points="' +
+      dados.map(function (d, i) { return ponto(i, d[campo]); }).join(' ') + '"/>';
+  };
+  var rotulos = [0, Math.floor(dados.length / 2), dados.length - 1].map(function (i) {
+    var x = pad + (i / (dados.length - 1)) * (larg - pad * 2);
+    return '<text x="' + x.toFixed(1) + '" y="' + (alt - 8) + '" font-size="10" fill="#64748b" text-anchor="middle">' + dados[i].mes + '</text>';
+  }).join('');
+
+  return '<svg viewBox="0 0 ' + larg + ' ' + alt + '" class="w-full" style="max-height:240px">' +
+    '<line x1="' + pad + '" y1="' + (alt - pad) + '" x2="' + (larg - pad) + '" y2="' + (alt - pad) + '" stroke="#e2e8f0"/>' +
+    '<text x="4" y="' + (pad + 4) + '" font-size="10" fill="#64748b">' + max + '</text>' +
+    serie('criados', '#2563eb') + serie('concluidos', '#22c55e') + rotulos +
+    '</svg>' +
+    '<div class="mt-1 flex gap-4 text-xs"><span class="text-[#2563eb]">● Criados</span><span class="text-[#22c55e]">● Concluídos</span></div>';
+}
+
+function tabelaSimples(cabecalho, linhas) {
+  if (!linhas.length) return '<p class="text-sm text-paipe-suave">Sem dados.</p>';
+  return '<table class="tabela"><thead><tr>' + cabecalho.map(function (c) { return '<th>' + c + '</th>'; }).join('') +
+    '</tr></thead><tbody>' + linhas.map(function (l) {
+      return '<tr>' + l.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>';
+    }).join('') + '</tbody></table>';
+}
+
+// =============================== RELATÓRIOS =================================
+
+var CORES_RELATORIO = ['bg-emerald-50', 'bg-blue-50', 'bg-purple-50', 'bg-slate-50', 'bg-pink-50', 'bg-amber-50'];
+
+function telaRelatorios() {
+  if (E.relatorioAtual) {
+    var d = E.relatorioDados;
+    if (!d) return vazio('Carregando relatório…');
+    return '<div class="rolagem flex-1 overflow-y-auto p-6">' +
+      '<div class="mb-4 flex flex-wrap items-center gap-3">' +
+        '<button class="botao" onclick="E.relatorioAtual=null;E.relatorioDados=null;carregarAba()">← Relatórios</button>' +
+        '<h2 class="text-lg font-semibold">' + esc(d.nome) + '</h2>' +
+        '<span class="text-sm text-paipe-suave">' + num(d.total) + ' registro(s)' + (d.total > d.itens.length ? ' (mostrando ' + d.itens.length + ')' : '') + '</span>' +
+        '<div class="ml-auto"><button class="botao" onclick="exportar(\'' + esc(E.relatorioAtual) + '\')">' + icone('baixar', 15) + ' Exportar para o Google Sheets</button></div>' +
+      '</div>' +
+      '<div class="rolagem max-h-[calc(100vh-280px)] overflow-auto rounded-lg border border-paipe-borda bg-white">' +
+        '<table class="tabela text-xs"><thead><tr>' + d.colunas.map(function (c) { return '<th class="whitespace-nowrap">' + esc(c) + '</th>'; }).join('') + '</tr></thead>' +
+        '<tbody>' + d.itens.map(function (l) {
+          return '<tr>' + l.map(function (c) {
+            var v = String(c === null || c === undefined ? '' : c);
+            if (/^\d{4}-\d{2}-\d{2}T/.test(v)) v = dataCurta(v);
+            return '<td class="max-w-xs truncate" title="' + esc(v) + '">' + esc(v) + '</td>';
+          }).join('') + '</tr>';
+        }).join('') + '</tbody></table>' +
+      '</div>' +
+      '<p class="mt-3 text-xs text-paipe-suave">A exportação respeita os filtros aplicados e abre uma planilha nova no seu Drive — de lá dá para baixar em Excel ou PDF.</p>' +
+      '</div>';
+  }
+
+  if (!E.relatorios) return vazio('Carregando…');
+  return '<div class="rolagem flex-1 overflow-y-auto p-6"><div class="mx-auto max-w-6xl">' +
+    '<h2 class="text-xl font-semibold">Relatórios do Pipe</h2>' +
+    '<p class="mb-6 text-sm text-paipe-suave">Crie relatórios rápidos e exportáveis com informações de seus cards.</p>' +
+    '<div class="grid gap-5 md:grid-cols-3 lg:grid-cols-4">' +
+      E.relatorios.map(function (r, i) {
+        return '<button onclick="abrirRelatorio(\'' + esc(r.chave) + '\')" class="h-36 rounded-lg p-4 text-left shadow-card transition hover:shadow-cardHover ' + CORES_RELATORIO[i % CORES_RELATORIO.length] + '">' +
+          '<p class="text-2xl font-bold text-slate-700">' + r.colunas.length + '</p>' +
+          '<p class="text-[11px] uppercase tracking-wide text-slate-500">colunas</p>' +
+          '<p class="mt-2 text-sm font-semibold leading-snug text-slate-800">' + esc(r.nome) + '</p>' +
+        '</button>';
+      }).join('') +
+    '</div></div></div>';
+}
+
+function abrirRelatorio(chave) {
+  E.relatorioAtual = chave;
+  E.relatorioDados = null;
+  carregarAba();
+}
+
+function exportar(chave) {
+  aviso('Gerando a planilha… isso pode levar alguns segundos.');
+  ocupado(true);
+  chamar('api_exportarRelatorio', chave, filtrosAtivos())
+    .then(function (r) {
+      ocupado(false);
+      aviso('Planilha criada com ' + r.linhas + ' linha(s).', 'ok');
+      window.open(r.url, '_blank');
+    })
+    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+}
+
+// ============================== MAPA E FLUXO ================================
+
+function telaFluxo(ehMapa) {
+  var fases = (E.meta && E.meta.fases) || [];
+  var totais = {};
+  if (E.quadro) E.quadro.colunas.forEach(function (c) { totais[c.fase.nome] = c; });
+
+  return '<div class="rolagem flex-1 overflow-auto p-6">' +
+    '<h2 class="text-lg font-semibold">' + (ehMapa ? 'Mapa do processo' : 'Fluxo e regras de transição') + '</h2>' +
+    '<p class="mb-6 text-sm text-paipe-suave">' +
+      (ehMapa ? 'Visão geral das fases, SLA e volume atual de cards.' : 'Transições permitidas entre fases, perfis autorizados e campos obrigatórios.') + '</p>' +
+    '<div class="flex flex-wrap items-stretch gap-3">' +
+      fases.map(function (f, i) {
+        var c = totais[f.nome] || { total: 0, atrasados: 0 };
+        return '<div class="flex items-center gap-3">' +
+          '<div class="w-56 rounded-lg bg-white p-4 shadow-card" style="border-top:4px solid ' + esc(f.cor) + '">' +
+            '<p class="text-sm font-semibold">' + esc(f.nome) + '</p>' +
+            '<p class="mt-1 text-2xl font-bold" style="color:' + esc(f.cor) + '">' + num(c.total) + '</p>' +
+            '<p class="text-[11px] text-paipe-suave">' + (f.slaDias ? 'SLA ' + f.slaDias + ' dia(s)' : 'sem SLA') +
+              (c.atrasados ? ' · ' + c.atrasados + ' atrasado(s)' : '') + '</p>' +
+            (f.descricao ? '<p class="mt-2 text-[11px] leading-snug text-slate-500">' + esc(f.descricao) + '</p>' : '') +
+          '</div>' +
+          (i < fases.length - 1 ? '<span class="text-slate-400">' + icone('seta', 20) + '</span>' : '') +
+        '</div>';
+      }).join('') +
+    '</div>' +
+    (ehMapa ? '' :
+      '<div class="painel mt-8 overflow-hidden"><table class="tabela"><thead><tr>' +
+        '<th>De</th><th>Para</th><th>Perfis autorizados</th><th>Campos obrigatórios</th></tr></thead><tbody>' +
+        ((E.meta && E.meta.transicoes) || []).map(function (t) {
+          return '<tr><td>' + esc(t.de) + '</td><td>' + esc(t.para) + '</td>' +
+            '<td class="text-xs">' + esc(t.perfis.join(', ')) + '</td>' +
+            '<td class="text-xs text-paipe-suave">' + esc(t.camposObrigatorios.join(', ') || '—') + '</td></tr>';
+        }).join('') + '</tbody></table></div>') +
+    '</div>';
+}
+
+// ================================= EMAILS ===================================
+
+function telaAlertas() {
+  var podeEditar = E.meta.usuario.podeEditar;
+  return '<div class="rolagem flex-1 overflow-y-auto p-6"><div class="mx-auto max-w-4xl">' +
+    '<div class="mb-4 flex items-center gap-3">' +
+      '<h2 class="text-lg font-semibold">Alertas e mensagens</h2>' +
+      '<span class="text-sm text-paipe-suave">' + E.notificacoes.length + ' registro(s)</span>' +
+      (podeEditar ? '<button class="botao ml-auto" onclick="verificarPrazosAgora()">' + icone('atualizar', 15) + ' Verificar prazos agora</button>' : '') +
+    '</div>' +
+    (E.notificacoes.length ? '<ul class="space-y-2">' + E.notificacoes.map(function (n) {
+      return '<li class="painel flex items-start gap-3 p-4' + (n.lida ? '' : ' border-l-4 border-l-paipe-azul') + '">' +
+        '<span class="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full ' + (n.tipo === 'ATRASO' ? 'bg-red-100 text-red-600' : 'bg-blue-100 text-blue-600') + '">' + icone('sino', 15) + '</span>' +
+        '<div class="min-w-0 flex-1">' +
+          '<p class="text-sm font-semibold">' + esc(n.titulo) + '</p>' +
+          '<p class="whitespace-pre-line text-xs text-paipe-suave">' + esc(n.mensagem) + '</p>' +
+          '<p class="mt-1 text-[11px] text-slate-400">' + dataHora(n.criadoEm) + ' · tipo ' + esc(n.tipo) +
+            (n.codigo ? ' · card #' + esc(n.codigo) : '') + '</p>' +
+        '</div>' +
+        (n.codigo ? '<button class="botao shrink-0" onclick="abrirCard(\'' + esc(n.codigo) + '\')">Abrir</button>' : '') +
+        (n.lida ? '' : '<button class="botao shrink-0" onclick="marcarLida(\'' + esc(n.id) + '\')">' + icone('email', 14) + ' Marcar lida</button>') +
+      '</li>';
+    }).join('') + '</ul>' :
+      '<p class="painel p-8 text-center text-sm text-paipe-suave">Nenhum alerta. Use “Verificar prazos agora” para varrer vencimentos e atrasos das ações.</p>') +
+    '</div></div>';
+}
+
+function verificarPrazosAgora() {
+  ocupado(true);
+  chamar('api_verificarPrazos')
+    .then(function (r) {
+      aviso(r.criadas + ' alerta(s) gerado(s). ' + r.atrasadas + ' ação(ões) atrasada(s).', 'ok');
+      return carregarAba();
+    })
+    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+}
+
+function marcarLida(id) {
+  chamar('api_marcarLida', id).then(function () { return carregarAba(); });
+}
+
+// ============================ FORMULÁRIO PÚBLICO ============================
+
+function telaFormulario() {
+  return '<div class="rolagem flex-1 overflow-y-auto p-6"><div class="mx-auto max-w-3xl">' +
+    '<section class="painel p-5">' +
+      '<h2 class="text-lg font-semibold">Formulário público</h2>' +
+      '<p class="mt-1 text-sm text-paipe-suave">Qualquer pessoa com este link pode registrar um desvio. Os cards entram na primeira fase do fluxo, exatamente como no formulário público que o pipe usava no Pipefy.</p>' +
+      '<div id="linkFormulario" class="mt-4 text-sm text-paipe-suave">Buscando o endereço…</div>' +
+    '</section>' +
+    '<section class="painel mt-5 p-5">' +
+      '<h3 class="text-sm font-semibold">Campos do formulário</h3>' +
+      '<p class="mb-3 text-xs text-paipe-suave">Mesma sequência e mesmas perguntas do formulário original.</p>' +
+      '<ol class="list-decimal space-y-1 pl-5 text-sm text-slate-700" id="camposFormulario"><li class="text-paipe-suave">Carregando…</li></ol>' +
+    '</section>' +
+    '</div></div>';
+}
+
+function carregarFormulario() {
+  chamar('api_linkFormulario').then(function (r) {
+    var alvo = el('linkFormulario');
+    if (!alvo) return;
+    alvo.innerHTML = r.implantado
+      ? '<div class="flex gap-2"><input class="campo font-mono text-xs" readonly value="' + esc(r.url) + '" id="urlFormulario" />' +
+        '<button class="botao shrink-0" onclick="copiarLink()">Copiar</button>' +
+        '<a class="botao shrink-0" href="' + esc(r.url) + '" target="_blank">Abrir</a></div>'
+      : '<p class="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">O Web App ainda não foi implantado. No editor do Apps Script: <b>Implantar &gt; Nova implantação &gt; App da Web</b>.</p>';
+  });
+  chamar('api_formularioPublico').then(function (f) {
+    var alvo = el('camposFormulario');
+    if (!alvo) return;
+    alvo.innerHTML = f.campos.map(function (c) {
+      return '<li>' + esc(c.rotulo) + (c.obrigatorio ? ' <span class="text-red-500">*</span>' : '') +
+        (c.condicao ? ' <span class="text-xs text-paipe-suave">(aparece quando ' + esc(c.condicao.campo) + ' = ' + esc(c.condicao.valor) + ')</span>' : '') + '</li>';
+    }).join('');
+  });
+}
+
+function copiarLink() {
+  var campo = el('urlFormulario');
+  campo.select();
+  document.execCommand('copy');
+  aviso('Link copiado.', 'ok');
+}
+
+// ============================ LEARNING CENTER ===============================
+
+var CONTEUDO_APRENDIZADO = [
+  ['Como registrar um desvio', 'Use o formulário público ou o botão "Novo desvio". Preencha unidade, área, categoria, criticidade e a data da ocorrência — todos obrigatórios. O card entra em Fase Inicial com o SLA da fase.'],
+  ['Pré-Trabalhos', 'Registre a avaliação preliminar: se a avaliação da formulação é necessária, a restrição aplicada, o responsável pela avaliação e a data de aprovação.'],
+  ['Plano de Ação e 5 Porquês', 'Na fase Plano de Ação, preencha os 5 Porquês e cadastre as ações. Cada ação tem causa, descrição, tipo, responsável, prazo e indicação de investimento. O prazo final do plano é o maior prazo entre as ações.'],
+  ['Avaliação do RCA', 'O gestor valida a análise de causa raiz e o plano antes de liberar para acompanhamento de eficácia.'],
+  ['Avaliação de Eficácia', 'Depois das ações concluídas, registre o resultado da avaliação. Se a eficácia não for comprovada, o desvio volta para Plano de Ação e o sistema contabiliza a reabertura.'],
+  ['Indicadores', 'A aba Painéis calcula tudo a partir da planilha: total, abertos, concluídos, atrasados, tempo médio de tratamento, tempo por fase, ações atrasadas e reincidência.'],
+  ['Onde ficam os dados', 'Tudo mora nas abas desta planilha do Google: DESVIOS, ACOES, HISTORICO, COMENTARIOS, AUDITORIA e os cadastros. Nada depende mais do Pipefy.']
+];
+
+function telaAprendizado() {
+  return '<div class="rolagem flex-1 overflow-y-auto p-6"><div class="mx-auto max-w-3xl">' +
+    '<h2 class="text-lg font-semibold">Learning Center</h2>' +
+    '<p class="mb-6 text-sm text-paipe-suave">Como operar o processo de gerenciamento de desvios no Rumi.</p>' +
+    '<div class="space-y-3">' + CONTEUDO_APRENDIZADO.map(function (c) {
+      return '<article class="painel p-4"><h3 class="text-sm font-semibold">' + esc(c[0]) + '</h3>' +
+        '<p class="mt-1 text-sm text-slate-600">' + esc(c[1]) + '</p></article>';
+    }).join('') + '</div></div></div>';
+}
+
+// ================================ GERENCIAR =================================
+
+var SECOES_GERENCIAR = [
+  ['usuarios', 'Usuários e permissões'],
+  ['fases', 'Fases e fluxo'],
+  ['migracao', 'Migração e lacunas'],
+  ['auditoria', 'Trilha de auditoria']
+];
+
+function carregarGerenciar() {
+  if (E.gerenciarSecao === 'usuarios') {
+    return chamar('api_usuarios').then(function (r) { E.usuarios = r; }).catch(function () { E.usuarios = []; });
+  }
+  if (E.gerenciarSecao === 'migracao') {
+    return chamar('api_lacunas').then(function (r) { E.lacunas = r; });
+  }
+  if (E.gerenciarSecao === 'auditoria') {
+    return chamar('api_auditoria', E.auditoriaPagina || 1, 100).then(function (r) { E.auditoria = r; });
+  }
+  return Promise.resolve();
+}
+
+function irSecao(secao) {
+  E.gerenciarSecao = secao;
+  carregarAba();
+}
+
+function telaGerenciar() {
+  var u = E.meta.usuario;
+  var corpo = '';
+  if (E.gerenciarSecao === 'usuarios') corpo = secaoUsuarios(u);
+  else if (E.gerenciarSecao === 'fases') corpo = secaoFases();
+  else if (E.gerenciarSecao === 'migracao') corpo = secaoMigracao();
+  else corpo = secaoAuditoria();
+
+  return '<div class="flex min-h-0 flex-1">' +
+    '<nav class="w-60 shrink-0 border-r border-paipe-borda bg-white p-3">' +
+      SECOES_GERENCIAR.map(function (s) {
+        return '<button onclick="irSecao(\'' + s[0] + '\')" class="block w-full rounded-md px-3 py-2 text-left text-sm font-medium transition ' +
+          (E.gerenciarSecao === s[0] ? 'bg-slate-100 text-paipe-texto' : 'text-paipe-suave hover:bg-slate-50') + '">' + s[1] + '</button>';
+      }).join('') +
+    '</nav>' +
+    '<div class="rolagem flex-1 overflow-y-auto p-6">' + corpo + '</div></div>';
+}
+
+function secaoUsuarios(atual) {
+  var ehAdmin = atual.papel === 'ADMIN';
+  var lista = E.usuarios || [];
+  return '<h2 class="mb-1 text-lg font-semibold">Usuários e permissões</h2>' +
+    '<p class="mb-4 text-sm text-paipe-suave">ADMIN administra tudo · GESTOR move cards e aprova · ANALISTA cria e edita · LEITOR só consulta. ' +
+      'Cadastrar não libera o acesso: quem entra no site precisa de uma senha, e ela é sorteada aqui.</p>' +
+    (E.senhaGerada ? caixaSenhaGerada() : '') +
+    (ehAdmin ?
+      '<div class="painel mb-4 p-4">' +
+        '<h3 class="mb-3 text-sm font-semibold">Dar acesso a alguém</h3>' +
+        '<div class="grid gap-3 md:grid-cols-4">' +
+          '<input class="campo" id="novoEmail" placeholder="e-mail @empresa" />' +
+          '<input class="campo" id="novoNome" placeholder="Nome" />' +
+          '<select class="campo" id="novoPapel">' + ['ANALISTA', 'GESTOR', 'ADMIN', 'LEITOR'].map(function (p) { return '<option>' + p + '</option>'; }).join('') + '</select>' +
+          '<button class="botao-primario justify-center" onclick="salvarUsuario()">Cadastrar e gerar senha</button>' +
+        '</div>' +
+        '<p class="mt-2 text-xs text-paipe-suave">A senha provisória é sorteada pelo sistema e aparece aqui uma única vez. ' +
+          'A pessoa é obrigada a trocá-la no primeiro acesso.</p>' +
+      '</div>' : '') +
+    '<div class="painel overflow-hidden"><table class="tabela"><thead><tr>' +
+      '<th>E-mail</th><th>Nome</th><th>Perfil</th><th>Último acesso</th><th>Senha</th><th>Situação</th>' +
+      (ehAdmin ? '<th>Ações</th>' : '') + '</tr></thead><tbody>' +
+      lista.map(function (x) {
+        return '<tr' + (x.ativo ? '' : ' class="bg-slate-50 text-paipe-suave"') + '>' +
+          '<td>' + esc(x.email) + (x.ehVoce ? ' <span class="pilula bg-blue-50 text-paipe-azul">você</span>' : '') + '</td>' +
+          '<td>' + esc(x.nome) + '</td>' +
+          '<td>' + (ehAdmin && !x.ehVoce ?
+            '<select class="campo w-32 py-1" onchange="trocarPapel(\'' + esc(x.email) + '\', this.value)">' +
+            ['ADMIN', 'GESTOR', 'ANALISTA', 'LEITOR'].map(function (p) {
+              return '<option' + (x.papel === p ? ' selected' : '') + '>' + p + '</option>';
+            }).join('') + '</select>' : esc(x.papel)) + '</td>' +
+          '<td class="whitespace-nowrap text-xs">' + dataHora(x.ultimoAcesso) + '</td>' +
+          '<td class="text-xs">' + situacaoSenha(x) + '</td>' +
+          '<td>' + (x.ativo ?
+            '<span class="pilula bg-emerald-50 text-emerald-700">Ativo</span>' :
+            '<span class="pilula bg-red-50 text-red-700">Bloqueado</span>') + '</td>' +
+          (ehAdmin ? '<td class="whitespace-nowrap">' + acoesUsuario(x) + '</td>' : '') +
+        '</tr>';
+      }).join('') +
+    '</tbody></table></div>' +
+    (ehAdmin ?
+      '<p class="mt-4 rounded-md border border-paipe-borda bg-slate-50 p-4 text-xs text-paipe-suave">' +
+        '<b>Bloquear</b> tira o acesso na hora, inclusive de quem está com o sistema aberto, e mantém o histórico da pessoa nos cards. ' +
+        '<b>Encerrar sessões</b> desconecta todos os aparelhos sem mexer na senha — serve para celular perdido ou computador esquecido aberto. ' +
+        'Trocar o perfil também passa a valer na operação seguinte.</p>' : '');
+}
+
+/** Como está a credencial de alguém, em uma palavra. */
+function situacaoSenha(x) {
+  if (!x.temSenha) return '<span class="pilula bg-amber-50 text-amber-700">Sem senha</span>';
+  if (x.trocaPendente) return '<span class="pilula bg-slate-100 text-slate-600">Troca pendente</span>';
+  return '<span class="text-paipe-suave">Definida</span>';
+}
+
+function acoesUsuario(x) {
+  // "Gerar senha" não aparece para você mesmo: sortear a própria senha
+  // encerraria esta sessão antes de a senha chegar à tela. Para a sua, o
+  // caminho é o menu do avatar > Trocar minha senha.
+  return (x.ehVoce ? '' :
+    '<button class="botao px-2 py-1 text-xs" onclick="gerarSenha(\'' + esc(x.email) + '\')" ' +
+      'title="Sorteia uma senha provisória nova e encerra as sessões abertas">' + icone('usuario', 13) + ' Gerar senha</button> ') +
+    (x.temSenha ?
+      '<button class="botao px-2 py-1 text-xs" onclick="encerrarSessoes(\'' + esc(x.email) + '\')" ' +
+        'title="' + (x.ehVoce ? 'Sai de todos os aparelhos, inclusive deste' : 'Desconecta todos os aparelhos, sem mexer na senha') +
+        '">' + icone('fechar', 13) + ' Encerrar sessões</button> ' : '') +
+    (x.ehVoce ? '' : (x.ativo ?
+      '<button class="botao px-2 py-1 text-xs text-red-700" onclick="alternarAtivo(\'' + esc(x.email) + '\', false)">Bloquear</button>' :
+      '<button class="botao px-2 py-1 text-xs" onclick="alternarAtivo(\'' + esc(x.email) + '\', true)">Reativar</button>'));
+}
+
+/**
+ * A senha provisória aparece uma vez só: no servidor fica apenas o hash, e
+ * não há como mostrá-la de novo. Por isso fica em destaque até ser fechada.
+ */
+function caixaSenhaGerada() {
+  var g = E.senhaGerada;
+  return '<div class="painel mb-4 border-l-4 border-l-emerald-500 p-4">' +
+    '<div class="flex items-start gap-3">' +
+      '<div class="min-w-0 flex-1">' +
+        '<p class="text-sm font-semibold">Senha provisória de ' + esc(g.email) + '</p>' +
+        '<p class="mt-1 font-mono text-lg font-bold tracking-wider">' + esc(g.senha) + '</p>' +
+        '<p class="mt-1 text-xs text-paipe-suave">Entregue à pessoa por um caminho seguro. ' +
+          'Ela vai trocar no primeiro acesso, e esta senha não é mostrada de novo.</p>' +
+      '</div>' +
+      '<button class="botao shrink-0" onclick="copiarSenha()">Copiar</button>' +
+      '<button class="botao shrink-0" onclick="E.senhaGerada=null;desenhar()">' + icone('fechar', 14) + '</button>' +
+    '</div></div>';
+}
+
+function copiarSenha() {
+  if (!E.senhaGerada) return;
+  var texto = E.senhaGerada.senha;
+  var pronto = function () { aviso('Senha copiada.', 'ok'); };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(texto).then(pronto, function () { aviso('Não consegui copiar. Selecione e copie com Ctrl+C.', 'erro'); });
+    return;
+  }
+  aviso('Copie a senha com Ctrl+C: ' + texto, 'info');
+}
+
+function salvarUsuario() {
+  var email = el('novoEmail').value.trim();
+  if (!email || email.indexOf('@') < 0) return aviso('Informe um e-mail válido.', 'erro');
+  var dados = { email: email, nome: el('novoNome').value, papel: el('novoPapel').value };
+  ocupado(true);
+  chamar('api_salvarUsuario', dados)
+    .then(function (r) {
+      if (r && r.senha) E.senhaGerada = { email: email.toLowerCase(), senha: r.senha };
+      aviso(r && r.criado ? 'Usuário cadastrado.' : 'Usuário atualizado.', 'ok');
+      return carregarAba();
+    })
+    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+}
+
+function trocarPapel(email, papel) {
+  ocupado(true);
+  chamar('api_salvarUsuario', { email: email, papel: papel })
+    .then(function () {
+      aviso('Perfil de ' + email + ' alterado para ' + papel + '. Vale a partir da próxima operação dessa pessoa.', 'ok');
+      return carregarAba();
+    })
+    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); return carregarAba(); });
+}
+
+function gerarSenha(email) {
+  if (!confirm('Sortear uma senha provisória nova para ' + email + '?\n\n' +
+      'A senha atual deixa de funcionar e as sessões abertas são encerradas.')) return;
+  ocupado(true);
+  chamar('api_definirSenhaDe', email, '')
+    .then(function (r) {
+      E.senhaGerada = { email: r.email || email, senha: r.senha };
+      aviso('Senha gerada. Anote antes de fechar o aviso.', 'ok');
+      return carregarAba();
+    })
+    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+}
+
+function encerrarSessoes(email) {
+  if (!confirm('Encerrar todas as sessões de ' + email + '?\n\n' +
+      'A senha continua a mesma; a pessoa só precisa entrar de novo.')) return;
+  ocupado(true);
+  chamar('api_revogarSessoes', email)
+    .then(function (r) {
+      if (r && r.proprio && typeof sair === 'function') {
+        aviso('Suas sessões foram encerradas. Entre de novo.', 'ok');
+        return sair();
+      }
+      aviso('Sessões de ' + email + ' encerradas.', 'ok');
+      return carregarAba();
+    })
+    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+}
+
+function alternarAtivo(email, ativar) {
+  if (!ativar && !confirm('Bloquear o acesso de ' + email + '?\n\n' +
+      'O acesso é cortado na hora, inclusive se a pessoa estiver com o sistema aberto. ' +
+      'O histórico dela nos cards é preservado.')) return;
+  ocupado(true);
+  chamar('api_salvarUsuario', { email: email, ativo: ativar })
+    .then(function () {
+      aviso(ativar ? 'Acesso reativado.' : 'Acesso bloqueado e sessões encerradas.', 'ok');
+      return carregarAba();
+    })
+    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+}
+
+function secaoFases() {
+  var ehAdmin = (E.meta && E.meta.usuario && E.meta.usuario.papel) === 'ADMIN';
+  return '<h2 class="mb-1 text-lg font-semibold">Fases e fluxo</h2>' +
+    '<p class="mb-4 text-sm text-paipe-suave">O SLA é o prazo, em dias corridos, que um card pode ficar na fase antes de contar como atrasado. ' +
+      'Os valores iniciais vieram da mediana observada nas exportações do Pipefy. ' +
+      (ehAdmin ? 'Altere aqui mesmo; deixe o campo vazio para a fase não cobrar prazo.'
+               : 'Só o perfil ADMIN pode alterar.') + '</p>' +
+    '<div class="painel overflow-hidden"><table class="tabela"><thead><tr>' +
+      '<th>Fase</th><th>Ordem</th><th>SLA (dias)</th><th>Final</th><th>Descrição</th>' +
+      (ehAdmin ? '<th></th>' : '') + '</tr></thead><tbody>' +
+      ((E.meta && E.meta.fases) || []).map(function (f, n) {
+        return '<tr><td><span class="pilula" style="background:' + esc(corClara(f.cor)) + ';color:' + esc(f.cor) + '">' + esc(f.nome) + '</span></td>' +
+          '<td>' + f.ordem + '</td>' +
+          '<td>' + (ehAdmin ?
+            '<input class="campo w-24 py-1" id="sla' + n + '" type="number" min="1" max="3650" step="1" ' +
+              'placeholder="sem prazo" value="' + esc(f.slaDias === null || f.slaDias === undefined ? '' : f.slaDias) + '" />' :
+            (f.slaDias || '—')) + '</td>' +
+          '<td>' + (f.final ? 'Sim' : 'Não') + '</td>' +
+          '<td class="text-xs text-paipe-suave">' + (ehAdmin ?
+            '<input class="campo py-1 text-xs" id="desc' + n + '" value="' + esc(f.descricao || '') + '" />' :
+            esc(f.descricao || '')) + '</td>' +
+          (ehAdmin ? '<td><button class="botao px-2 py-1 text-xs" onclick="salvarFase(\'' + esc(f.nome) + '\', ' + n + ')">Salvar</button></td>' : '') +
+          '</tr>';
+      }).join('') + '</tbody></table></div>' +
+    '<h3 class="mb-2 mt-6 text-sm font-semibold">Transições</h3>' +
+    '<p class="mb-2 text-xs text-paipe-suave">Quem pode mover um card de uma fase para outra, e o que precisa estar preenchido antes. ' +
+      'Alterar o desenho do fluxo mexe no histórico já gravado, então isso continua sendo feito na aba <b>TRANSICOES</b> da planilha.</p>' +
+    '<div class="painel overflow-hidden"><table class="tabela"><thead><tr>' +
+      '<th>De</th><th>Para</th><th>Perfis</th><th>Campos obrigatórios</th></tr></thead><tbody>' +
+      ((E.meta && E.meta.transicoes) || []).map(function (t) {
+        return '<tr><td>' + esc(t.de) + '</td><td>' + esc(t.para) + '</td><td class="text-xs">' + esc(t.perfis.join(', ')) +
+          '</td><td class="text-xs text-paipe-suave">' + esc(t.camposObrigatorios.join(', ') || '—') + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+}
+
+function salvarFase(nome, n) {
+  var sla = el('sla' + n);
+  var desc = el('desc' + n);
+  ocupado(true);
+  chamar('api_salvarFase', nome, { slaDias: sla ? sla.value : undefined, descricao: desc ? desc.value : undefined })
+    .then(function (r) {
+      aviso(r.alteracoes && r.alteracoes.length ? 'Fase "' + nome + '" atualizada: ' + r.alteracoes.join(', ') + '.' : 'Nada mudou em "' + nome + '".', 'ok');
+      // os cadastros ficam em cache no servidor; recarrega para a tela refletir
+      return chamar('api_meta').then(function (m) {
+        E.meta = m;
+        ocupado(false);
+        desenhar();
+      });
+    })
+    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+}
+
+function secaoMigracao() {
+  var l = E.lacunas || { resumo: [], itens: [] };
+  return painelAnexosOneDrive() + '<h2 class="mb-1 text-lg font-semibold">Migração e lacunas</h2>' +
+    '<p class="mb-4 text-sm text-paipe-suave">Os desvios migrados vieram das 10 exportações do Pipefy e do backup completo feito pela API (comentários, e-mails, anexos e todos os campos). O que a exportação não continha está registrado aqui — nada foi inventado para preencher.</p>' +
+    '<div class="painel mb-4 overflow-hidden"><table class="tabela"><thead><tr>' +
+      '<th>Escopo</th><th>Campo</th><th>Ocorrências</th></tr></thead><tbody>' +
+      l.resumo.map(function (r) {
+        return '<tr><td>' + esc(r.escopo) + '</td><td class="font-mono text-xs">' + esc(r.campo) + '</td><td>' + r.total + '</td></tr>';
+      }).join('') + '</tbody></table></div>' +
+    '<details><summary class="cursor-pointer text-sm text-paipe-azul">Detalhe das lacunas</summary>' +
+      '<ul class="mt-2 space-y-1 text-xs text-paipe-suave">' + l.itens.map(function (i) {
+        return '<li><b>' + esc(i.codigo || 'GLOBAL') + '</b> · ' + esc(i.campo) + ': ' + esc(i.motivo) +
+          (i.fonte ? ' <span class="text-slate-400">— ' + esc(i.fonte) + '</span>' : '') + '</li>';
+      }).join('') + '</ul></details>' +
+    '<p class="mt-6 rounded-md border border-paipe-borda bg-slate-50 p-4 text-xs text-paipe-suave">' +
+      'Para reimportar: menu <b>Rumi &gt; Importar dados do Pipefy</b> (desvios) e <b>Rumi &gt; Importar todos os pipes do Pipefy</b> (todos os pipes). ' +
+      'A importação é idempotente — rodar de novo atualiza em vez de duplicar.</p>';
+}
+
+function secaoAuditoria() {
+  var a = E.auditoria || { itens: [], pagina: 1, paginas: 1, total: 0 };
+  return '<h2 class="mb-4 text-lg font-semibold">Trilha de auditoria</h2>' +
+    '<div class="painel overflow-hidden"><table class="tabela"><thead><tr>' +
+      '<th>Quando</th><th>Usuário</th><th>Entidade</th><th>Registro</th><th>Operação</th><th>Detalhe</th></tr></thead><tbody>' +
+      a.itens.map(function (l) {
+        return '<tr><td class="whitespace-nowrap text-xs">' + dataHora(l.quando) + '</td>' +
+          '<td class="text-xs">' + esc(l.usuario) + '</td><td>' + esc(l.entidade) + '</td>' +
+          '<td class="font-mono text-xs">' + esc(l.registro) + '</td>' +
+          '<td><span class="pilula bg-slate-100 text-slate-700">' + esc(l.operacao) + '</span></td>' +
+          '<td class="max-w-md cursor-pointer truncate text-xs text-paipe-suave" title="Clique para ver tudo" onclick="this.classList.toggle(\'truncate\');this.classList.toggle(\'whitespace-pre-wrap\');this.classList.toggle(\'break-words\')">' + esc(l.detalhe) + '</td></tr>';
+      }).join('') + '</tbody></table></div>' +
+    '<div class="mt-3 flex items-center gap-3">' +
+      '<button class="botao" ' + (a.pagina <= 1 ? 'disabled' : '') + ' onclick="E.auditoriaPagina=' + (a.pagina - 1) + ';carregarAba()">Anterior</button>' +
+      '<span class="text-sm text-paipe-suave">Página ' + a.pagina + ' de ' + a.paginas + ' · ' + num(a.total) + ' eventos</span>' +
+      '<button class="botao" ' + (a.pagina >= a.paginas ? 'disabled' : '') + ' onclick="E.auditoriaPagina=' + (a.pagina + 1) + ';carregarAba()">Próxima</button>' +
+    '</div>';
+}
+
+// ========================= DETALHE DO DESVIO ================================
+
+var ABAS_DETALHE = [
+  ['inicial', 'Formulário inicial'],
+  ['pre', 'Pré-Trabalhos'],
+  ['rca', 'Causa raiz (5 Porquês)'],
+  ['plano', 'Plano de ação'],
+  ['eficacia', 'Eficácia e conclusão'],
+  ['historico', 'Histórico'],
+  ['interacoes', 'Comentários, e-mails e anexos']
+];
+
+function abrirCard(codigo) {
+  if (event) event.stopPropagation();
+  E.cardAberto = codigo;
+  E.detalhe = null;
+  E.detalheAba = 'inicial';
+  E.editando = false;
+  E.rascunho = {};
+  desenharDetalhe();
+  chamar('api_desvio', codigo)
+    .then(function (d) { E.detalhe = d; desenharDetalhe(); })
+    .catch(function (e) { aviso(e.message, 'erro'); fecharCard(); });
+}
+
+function fecharCard() {
+  E.cardAberto = null;
+  E.detalhe = null;
+  el('camada').innerHTML = '';
+  carregarAba();
+}
+
+/* Esc fecha o painel do card, como em qualquer janela sobreposta. */
+document.addEventListener('keydown', function (ev) {
+  if (ev.key !== 'Escape') return;
+  if (E.cardAberto) { fecharCard(); return; }
+  if (el('camada') && el('camada').innerHTML) el('camada').innerHTML = '';
+});
+
+function irAbaDetalhe(aba) {
+  E.detalheAba = aba;
+  desenharDetalhe();
+}
+
+function alternarEdicao(ligar) {
+  E.editando = ligar;
+  if (!ligar) E.rascunho = {};
+  desenharDetalhe();
+}
+
+function campoRascunho(campo, valor) {
+  E.rascunho[campo] = valor;
+}
+
+function valorCampo(campo) {
+  if (E.rascunho[campo] !== undefined) return E.rascunho[campo];
+  return (E.detalhe && E.detalhe.campos[campo]) || '';
+}
+
+
+function painelLateral(interno) {
+  return '<div class="fixed inset-0 z-40 flex justify-end" style="background:rgba(15,23,42,.3)" onclick="if(event.target===this)fecharCard()">' +
+    '<div class="rolagem flex h-full w-full max-w-5xl flex-col overflow-y-auto bg-paipe-fundo shadow-2xl">' + interno + '</div></div>';
+}
+
+function conteudoDetalhe(d) {
+  switch (E.detalheAba) {
+    case 'inicial': return abaInicial();
+    case 'pre': return abaPre();
+    case 'rca': return abaRca();
+    case 'plano': return abaPlano(d);
+    case 'eficacia': return abaEficacia();
+    case 'historico': return abaHistorico(d);
+    default: return abaInteracoes(d);
+  }
+}
+
+// ---------------------------- campos reutilizáveis --------------------------
+
+function secao(titulo, descricao, campos) {
+  return '<section class="painel p-4">' +
+    '<header class="mb-3 border-b border-paipe-borda pb-2"><h3 class="text-sm font-semibold">' + titulo + '</h3>' +
+    (descricao ? '<p class="text-xs text-paipe-suave">' + descricao + '</p>' : '') + '</header>' +
+    '<div class="grid gap-4 md:grid-cols-2">' + campos + '</div></section>';
+}
+
+function campoTexto(rotulo, campo, opcoes) {
+  opcoes = opcoes || {};
+  var v = valorCampo(campo);
+  var classe = opcoes.total ? 'md:col-span-2' : '';
+  var corpo = E.editando
+    ? (opcoes.linhas
+      ? '<textarea class="campo" rows="' + opcoes.linhas + '" oninput="campoRascunho(\'' + campo + '\', this.value)">' + esc(v) + '</textarea>'
+      : '<input class="campo" value="' + esc(v) + '"' + (opcoes.lista ? ' list="' + opcoes.lista + '"' : '') + ' oninput="campoRascunho(\'' + campo + '\', this.value)" />')
+    : '<p class="whitespace-pre-line rounded-md bg-slate-50 px-3 py-2 text-sm text-slate-700">' + (esc(v) || '—') + '</p>';
+  return '<div class="' + classe + '"><label class="rotulo">' + rotulo + (opcoes.obrigatorio ? ' <span class="text-red-500">*</span>' : '') + '</label>' + corpo + '</div>';
+}
+
+function campoSelecao(rotulo, campo, itens, opcoes) {
+  opcoes = opcoes || {};
+  var v = valorCampo(campo);
+  var corpo = E.editando
+    ? '<select class="campo" onchange="campoRascunho(\'' + campo + '\', this.value)"><option value="">Selecione…</option>' +
+      (itens || []).map(function (i) {
+        var nome = i.nome !== undefined ? i.nome : i;
+        return '<option value="' + esc(nome) + '"' + (v === nome ? ' selected' : '') + '>' + esc(nome) + '</option>';
+      }).join('') + '</select>'
+    : '<p class="rounded-md bg-slate-50 px-3 py-2 text-sm text-slate-700">' + (esc(v) || '—') + '</p>';
+  return '<div class="' + (opcoes.total ? 'md:col-span-2' : '') + '"><label class="rotulo">' + rotulo +
+    (opcoes.obrigatorio ? ' <span class="text-red-500">*</span>' : '') + '</label>' + corpo + '</div>';
+}
+
+function campoSimNao(rotulo, campo, comNaoSei) {
+  var v = valorCampo(campo);
+  var opcoes = comNaoSei === false ? ['Sim', 'Não'] : ['Sim', 'Não', 'Não sei'];
+  var corpo = E.editando
+    ? '<div class="flex gap-2">' + opcoes.map(function (o) {
+        return '<button type="button" onclick="campoRascunho(\'' + campo + '\', \'' + o + '\');desenharDetalhe()" ' +
+          'class="rounded-md border px-3 py-1.5 text-sm font-medium transition ' +
+          (v === o ? 'border-paipe-azul bg-blue-50 text-paipe-azul' : 'border-paipe-borda bg-white hover:bg-slate-50') + '">' + o + '</button>';
+      }).join('') + '</div>'
+    : '<p class="rounded-md bg-slate-50 px-3 py-2 text-sm text-slate-700">' + (esc(v) || '—') + '</p>';
+  return '<div><label class="rotulo">' + rotulo + '</label>' + corpo + '</div>';
+}
+
+function campoData(rotulo, campo, comHora) {
+  var v = valorCampo(campo);
+  var paraInput = paraIso(v).slice(0, comHora ? 16 : 10);
+  var corpo = E.editando
+    ? '<input type="' + (comHora ? 'datetime-local' : 'date') + '" class="campo" value="' + esc(paraInput) + '" ' +
+      'onchange="campoRascunho(\'' + campo + '\', paraIso(this.value))" />'
+    : '<p class="rounded-md bg-slate-50 px-3 py-2 text-sm text-slate-700">' + (comHora ? dataHora(v) : dataCurta(v)) + '</p>';
+  return '<div><label class="rotulo">' + rotulo + '</label>' + corpo + '</div>';
+}
+
+// ------------------------------- abas do card -------------------------------
+
+function abaInicial() {
+  var m = E.meta;
+  return secao('Identificação do desvio', '',
+      campoTexto('Título', 'titulo', { total: true, obrigatorio: true }) +
+      campoTexto('Descrição do Desvio', 'descricao', { total: true, linhas: 5, obrigatorio: true }) +
+      campoTexto('Responsável pelo preenchimento', 'responsavelPreenchimento') +
+      campoTexto('Responsáveis', 'responsaveis', { lista: rumiListaUsuarios() }) +
+      campoData('Data e hora da ocorrência', 'ocorridoEm', true) +
+      campoData('Data e hora do preenchimento', 'preenchidoEm', true)) +
+    secao('Localização e classificação', '',
+      campoSelecao('Unidade', 'unidade', m.unidades, { obrigatorio: true }) +
+      campoSelecao('Área', 'area', m.areas, { obrigatorio: true }) +
+      campoSelecao('Setor', 'setor', m.setores) +
+      campoTexto('Área/equipamento em que ocorreu', 'areaEquipamento') +
+      campoSelecao('Categoria do desvio', 'categoria', m.categorias, { obrigatorio: true }) +
+      campoSelecao('Criticidade do Desvio', 'criticidade', m.criticidades, { obrigatorio: true })) +
+    secao('Triagem', 'Mesmas perguntas de gatilho do formulário original.',
+      campoSimNao('Algum gatilho operacional foi disparado?', 'gatilhoOperacional') +
+      campoSimNao('Alguma falha/quebra de equipamento?', 'falhaEquipamento') +
+      campoSimNao('Reclamação de cliente / contaminação / produto não conforme?', 'reclamacaoCliente') +
+      campoSimNao('Houve vazamento de produto (exceto óleo lubrificante)?', 'vazamentoProduto') +
+      campoSimNao('Houve incidente de segurança, saúde ou meio ambiente?', 'incidenteSHE') +
+      campoSimNao('Desvio relacionado com produto acabado?', 'produtoAcabado') +
+      (valorCampo('produtoAcabado') === 'Sim' || valorCampo('quantidadeAfetada')
+        ? campoTexto('Quantidade afetada', 'quantidadeAfetada') + campoSelecao('Unidade de medida', 'unidadeMedida', E.meta.unidadesMedida)
+        : ''));
+}
+
+function abaPre() {
+  return secao('Avaliação preliminar e restrições', 'Etapa de Pré-Trabalhos.',
+    campoSimNao('Avaliação da Formulação será necessária?', 'formulacaoNecessaria', false) +
+    campoData('Data da Avaliação da Formulação', 'dataFormulacao') +
+    campoTexto('Descreva a Restrição', 'restricao', { total: true, linhas: 4 }) +
+    campoTexto('Responsável pela Avaliação', 'responsavelAvaliacao') +
+    campoData('Data da aprovação da Avaliação', 'aprovacaoAvaliacaoEm'));
+}
+
+function abaRca() {
+  var v = valorCampo('rcaRealizado');
+  var cabecalho = '<div class="md:col-span-2"><label class="rotulo">Análise de causa raiz realizada?</label>' +
+    (E.editando
+      ? '<label class="inline-flex items-center gap-2 text-sm"><input type="checkbox"' + (v === 'Sim' ? ' checked' : '') +
+        ' onchange="campoRascunho(\'rcaRealizado\', this.checked ? \'Sim\' : \'Não\')" /> Sim, os 5 Porquês foram aplicados</label>'
+      : '<p class="rounded-md bg-slate-50 px-3 py-2 text-sm">' + (esc(v) || '—') + '</p>') + '</div>';
+  var porques = '';
+  for (var i = 1; i <= 5; i++) porques += campoTexto('1.' + i + ' POR QUÊ?', 'porque' + i, { total: true, linhas: 2 });
+  return secao('Investigação de causa raiz', 'Metodologia dos 5 Porquês, como no formulário original.', cabecalho + porques);
+}
+
+function abaEficacia() {
+  return secao('Avaliação de eficácia e conclusão', '',
+    campoData('Prazo Final de Conclusão do Plano', 'prazoFinalPlano') +
+    campoTexto('Status do Plano de Ação', 'statusPlano') +
+    campoTexto('Resultado da avaliação de eficácia', 'resultadoEficacia', { total: true, linhas: 4 }) +
+    campoSimNao('Concluído com alerta?', 'concluidoComAlerta', false) +
+    campoData('Concluído em', 'concluidoEm', true));
+}
+
+function abaHistorico(d) {
+  if (!d.historico.length) return '<section class="painel p-6 text-center text-sm text-paipe-suave">Sem histórico registrado.</section>';
+  return '<section class="painel p-4"><h3 class="mb-3 text-sm font-semibold">Histórico de fases</h3>' +
+    '<ol class="relative border-l border-paipe-borda pl-5">' + d.historico.map(function (h) {
+      var fase = ((E.meta.fases || []).filter(function (f) { return f.nome === h.fase; })[0]) || { cor: '#64748b' };
+      return '<li class="mb-5 relative">' +
+        '<span class="absolute -left-[27px] mt-1.5 grid h-3.5 w-3.5 place-items-center rounded-full border-2 border-white" style="background:' + esc(fase.cor) + '"></span>' +
+        '<p class="text-sm font-semibold">' + esc(h.fase) + '</p>' +
+        '<p class="text-xs text-paipe-suave">Entrou em ' + dataHora(h.entradaEm) +
+          (h.saidaEm ? ' · saiu em ' + dataHora(h.saidaEm) : ' · permanece nesta fase') +
+          (h.duracaoDias !== null && h.duracaoDias !== undefined && h.duracaoDias !== '' ? ' · ' + num(h.duracaoDias, 2) + ' dia(s)' : '') +
+          (h.vencimentoEm ? ' · vencimento ' + dataCurta(h.vencimentoEm) : '') + '</p>' +
+        '<p class="text-[11px] text-paipe-suave">Origem: ' + (h.origem === 'IMPORT' ? 'migração do Pipefy' : h.origem === 'PIPEFY_API' ? 'API do Pipefy' : 'movimentação no Rumi') +
+          (h.movidoPor ? ' · por ' + esc(h.movidoPor) : '') + '</p>' +
+      '</li>';
+    }).join('') + '</ol></section>';
+}
+
+
+// ------------------------------- ações do plano -----------------------------
+
+function abaPlano(d) {
+  var podeEditar = E.meta.usuario.podeEditar;
+  var lista = d.acoes.map(function (a) {
+    var atrasada = !a.concluidoEm && a.prazo && new Date(a.prazo) < new Date();
+    return '<article class="painel p-4">' +
+      '<header class="mb-2 flex flex-wrap items-center gap-2">' +
+        '<span class="grid h-6 w-6 place-items-center rounded-full bg-slate-100 text-xs font-bold">' + a.seq + '</span>' +
+        '<span class="pilula bg-slate-100 text-slate-700">' + esc(a.tipo || 'Sem tipo') + '</span>' +
+        (a.concluidoEm
+          ? '<span class="pilula bg-emerald-100 text-emerald-700">Concluída em ' + dataCurta(a.concluidoEm) + '</span>'
+          : atrasada
+            ? '<span class="pilula bg-red-100 text-red-700">Atrasada desde ' + dataCurta(a.prazo) + '</span>'
+            : '<span class="pilula bg-amber-100 text-amber-800">Em aberto</span>') +
+        (podeEditar ? '<span class="ml-auto flex gap-1">' +
+          '<button class="rounded p-1 hover:bg-slate-100" onclick="editarAcao(' + a.seq + ')" title="Editar">' + icone('lapis', 14) + '</button>' +
+          (['ADMIN', 'GESTOR'].indexOf(E.meta.usuario.papel) >= 0 ? '<button class="rounded p-1 text-red-600 hover:bg-red-50" onclick="excluirAcao(' + a.seq + ')" title="Excluir">' + icone('lixeira', 14) + '</button>' : '') +
+          '</span>' : '') +
+      '</header>' +
+      '<dl class="grid gap-3 text-sm md:grid-cols-2">' +
+        info('Possível causa', a.possivelCausa, true) + info('Ação', a.acao, true) +
+        info('Responsável', a.responsaveis) + info('Prazo', dataCurta(a.prazo)) +
+        info('Investimento?', a.investimento) + info('Valor do investimento', a.valorInvestimento) +
+        info('Comentários', a.comentarios, true) + info('Evidência', a.evidencia, true) +
+      '</dl></article>';
+  }).join('');
+
+  return '<div class="flex flex-col gap-4">' +
+    '<div class="flex items-center justify-between">' +
+      '<h3 class="text-sm font-semibold">Ações do plano (' + d.acoes.length + ')</h3>' +
+      (podeEditar ? '<button class="botao" onclick="editarAcao(0)">' + icone('mais', 14) + ' Nova ação</button>' : '') +
+    '</div>' +
+    '<div id="editorAcao"></div>' +
+    (d.acoes.length ? lista : '<p class="painel p-6 text-center text-sm text-paipe-suave">Nenhuma ação cadastrada para este desvio.</p>') +
+    '</div>';
+}
+
+function info(rotulo, valor, total) {
+  return '<div class="' + (total ? 'md:col-span-2' : '') + '"><dt class="rotulo">' + rotulo + '</dt>' +
+    '<dd class="whitespace-pre-line text-slate-700">' + (esc(valor) || '—') + '</dd></div>';
+}
+
+function editarAcao(seq) {
+  var a = seq ? E.detalhe.acoes.filter(function (x) { return x.seq === seq; })[0] : {};
+  a = a || {};
+  var campo = function (id, rotulo, tipo, valor, extra) {
+    if (tipo === 'select') {
+      return '<div><label class="rotulo">' + rotulo + '</label><select class="campo" id="ac_' + id + '">' +
+        '<option value="">—</option>' + extra.map(function (o) {
+          return '<option' + (valor === o ? ' selected' : '') + '>' + esc(o) + '</option>';
+        }).join('') + '</select></div>';
+    }
+    if (tipo === 'textarea') {
+      return '<div class="md:col-span-2"><label class="rotulo">' + rotulo + '</label>' +
+        '<textarea class="campo" rows="' + (extra || 2) + '" id="ac_' + id + '">' + esc(valor) + '</textarea></div>';
+    }
+    if (tipo === 'date') {
+      return '<div><label class="rotulo">' + rotulo + '</label><input type="date" class="campo" id="ac_' + id + '" value="' +
+        paraIso(valor).slice(0, 10) + '" /></div>';
+    }
+    return '<div><label class="rotulo">' + rotulo + '</label><input class="campo" id="ac_' + id + '" value="' + esc(valor) + '" /></div>';
+  };
+
+  el('editorAcao').innerHTML = '<section class="painel border-blue-200 p-4">' +
+    '<h4 class="mb-3 text-sm font-semibold">' + (seq ? 'Editando ação ' + seq : 'Nova ação') + '</h4>' +
+    '<div class="grid gap-4 md:grid-cols-2">' +
+      campo('possivelCausa', 'Possível causa', 'textarea', a.possivelCausa || '', 2) +
+      campo('acao', 'Ação', 'textarea', a.acao || '', 3) +
+      campo('tipo', 'Tipo de ação', 'select', a.tipo || '', E.meta.tiposAcao) +
+      campoResponsavelAcao(a.responsaveis || '') +
+      campo('prazo', 'Prazo', 'date', a.prazo || '') +
+      campo('concluidoEm', 'Concluído em', 'date', a.concluidoEm || '') +
+      campo('investimento', 'Investimento?', 'select', a.investimento || '', ['Sim', 'Não']) +
+      campo('valorInvestimento', 'Valor do investimento (R$)', 'text', a.valorInvestimento || '') +
+      campo('comentarios', 'Comentários', 'textarea', a.comentarios || '', 2) +
+      campo('evidencia', 'Evidência', 'textarea', a.evidencia || '', 2) +
+    '</div>' +
+    '<div class="mt-3 flex justify-end gap-2">' +
+      '<button class="botao" onclick="document.getElementById(\'editorAcao\').innerHTML=\'\'">Cancelar</button>' +
+      '<button class="botao-primario" onclick="salvarAcao(' + (seq || 0) + ')">Salvar ação</button>' +
+    '</div></section>';
+}
+
+function salvarAcao(seq) {
+  var v = function (id) { var e = el('ac_' + id); return e ? e.value : ''; };
+  var dados = {
+    seq: seq || '', possivelCausa: v('possivelCausa'), acao: v('acao'), tipo: v('tipo'),
+    responsaveis: v('responsaveis'), prazo: v('prazo'), concluidoEm: v('concluidoEm'),
+    investimento: v('investimento'), valorInvestimento: v('valorInvestimento'),
+    comentarios: v('comentarios'), evidencia: v('evidencia')
+  };
+  ocupado(true);
+  chamar('api_salvarAcao', E.cardAberto, dados)
+    .then(function () { ocupado(false); aviso('Ação salva.', 'ok'); return recarregarDetalhe(); })
+    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+}
+
+function excluirAcao(seq) {
+  if (!confirm('Excluir a ação ' + seq + '?\n\nO conteúdo dela fica guardado na trilha de auditoria.')) return;
+  chamar('api_excluirAcao', E.cardAberto, seq)
+    .then(function () { aviso('Ação excluída.', 'ok'); return recarregarDetalhe(); })
+    .catch(function (e) { aviso(e.message, 'erro'); });
+}
+
+function recarregarDetalhe() {
+  return chamar('api_desvio', E.cardAberto).then(function (d) {
+    E.detalhe = d;
+    E.rascunho = {};
+    desenharDetalhe();
+  });
+}
+
+function salvarDesvio() {
+  if (!Object.keys(E.rascunho).length) { alternarEdicao(false); return; }
+  ocupado(true);
+  chamar('api_salvarDesvio', E.cardAberto, E.rascunho)
+    .then(function (r) {
+      ocupado(false);
+      aviso(r.alteracoes + ' campo(s) salvo(s).', 'ok');
+      E.editando = false;
+      return recarregarDetalhe();
+    })
+    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+}
+
+function moverDaTela(fase) {
+  var justificativa = prompt('Justificativa (opcional) para mover o card para "' + fase + '":', '');
+  if (justificativa === null) return;
+  ocupado(true);
+  chamar('api_moverFase', E.cardAberto, fase, justificativa)
+    .then(function () { ocupado(false); aviso('Card movido para ' + fase + '.', 'ok'); return recarregarDetalhe(); })
+    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+}
+
+function comentar() {
+  var campo = el('novoComentario');
+  if (!campo || !campo.value.trim()) return;
+  chamar('api_comentar', E.cardAberto, campo.value)
+    .then(function () { aviso('Comentário registrado.', 'ok'); return recarregarDetalhe(); })
+    .catch(function (e) { aviso(e.message, 'erro'); });
+}
+
+// ============================== NOVO DESVIO =================================
+
+function abrirNovoDesvio() {
+  var m = E.meta;
+  var sel = function (id, rotulo, itens, obrigatorio) {
+    return '<div><label class="rotulo">' + rotulo + (obrigatorio ? ' <span class="text-red-500">*</span>' : '') + '</label>' +
+      '<select class="campo" id="nd_' + id + '"><option value="">Selecione…</option>' +
+      (itens || []).map(function (i) { return '<option>' + esc(i.nome !== undefined ? i.nome : i) + '</option>'; }).join('') +
+      '</select></div>';
+  };
+  var simNao = function (id, rotulo) {
+    return '<div><label class="rotulo">' + rotulo + '</label><select class="campo" id="nd_' + id + '">' +
+      '<option value="">—</option><option>Sim</option><option>Não</option><option>Não sei</option></select></div>';
+  };
+
+  el('camada').innerHTML = painelLateral(
+    '<header class="sticky top-0 z-10 border-b border-paipe-borda bg-white px-6 py-4">' +
+      '<div class="flex items-center"><h2 class="text-lg font-semibold">Novo desvio</h2>' +
+      '<button class="ml-auto rounded p-1.5 hover:bg-slate-100" onclick="fecharCard()">' + icone('fechar', 18) + '</button></div>' +
+    '</header>' +
+    '<div class="flex flex-col gap-4 p-6">' +
+      '<section class="painel p-4"><h3 class="mb-3 text-sm font-semibold">Identificação</h3><div class="grid gap-4 md:grid-cols-2">' +
+        '<div class="md:col-span-2"><label class="rotulo">Título <span class="text-red-500">*</span></label><input class="campo" id="nd_titulo" /></div>' +
+        '<div class="md:col-span-2"><label class="rotulo">Descrição do Desvio <span class="text-red-500">*</span></label><textarea class="campo" rows="5" id="nd_descricao"></textarea></div>' +
+        '<div><label class="rotulo">Responsável pelo preenchimento</label><input class="campo" id="nd_responsavelPreenchimento" value="' + esc(E.meta.usuario.nome) + '" /></div>' +
+        '<div><label class="rotulo">Data e hora da ocorrência <span class="text-red-500">*</span></label><input type="datetime-local" class="campo" id="nd_ocorridoEm" /></div>' +
+      '</div></section>' +
+      '<section class="painel p-4"><h3 class="mb-3 text-sm font-semibold">Classificação</h3><div class="grid gap-4 md:grid-cols-2">' +
+        sel('unidade', 'Unidade', m.unidades, true) + sel('area', 'Área', m.areas, true) +
+        sel('setor', 'Setor', m.setores) +
+        '<div><label class="rotulo">Área/equipamento</label><input class="campo" id="nd_areaEquipamento" /></div>' +
+        sel('categoria', 'Categoria', m.categorias, true) + sel('criticidade', 'Criticidade', m.criticidades, true) +
+      '</div></section>' +
+      '<section class="painel p-4"><h3 class="mb-3 text-sm font-semibold">Triagem</h3><div class="grid gap-4 md:grid-cols-2">' +
+        simNao('gatilhoOperacional', 'Algum gatilho operacional foi disparado?') +
+        simNao('falhaEquipamento', 'Alguma falha/quebra de equipamento?') +
+        simNao('reclamacaoCliente', 'Reclamação de cliente / contaminação / produto não conforme?') +
+        simNao('vazamentoProduto', 'Houve vazamento de produto?') +
+        simNao('incidenteSHE', 'Houve incidente de segurança, saúde ou meio ambiente?') +
+        simNao('produtoAcabado', 'Desvio relacionado com produto acabado?') +
+        '<div><label class="rotulo">Quantidade afetada</label><input class="campo" id="nd_quantidadeAfetada" /></div>' +
+        sel('unidadeMedida', 'Unidade de medida', m.unidadesMedida) +
+      '</div></section>' +
+      '<div class="flex justify-end gap-2 pb-6">' +
+        '<button class="botao" onclick="fecharCard()">Cancelar</button>' +
+        '<button class="botao-primario" onclick="criarDesvio()">Criar desvio</button>' +
+      '</div>' +
+    '</div>');
+}
+
+function criarDesvio() {
+  var campos = ['titulo', 'descricao', 'responsavelPreenchimento', 'ocorridoEm', 'unidade', 'area', 'setor',
+    'areaEquipamento', 'categoria', 'criticidade', 'gatilhoOperacional', 'falhaEquipamento', 'reclamacaoCliente',
+    'vazamentoProduto', 'incidenteSHE', 'produtoAcabado', 'quantidadeAfetada', 'unidadeMedida'];
+  var dados = {};
+  campos.forEach(function (c) {
+    var e = el('nd_' + c);
+    if (e && e.value) dados[c] = c === 'ocorridoEm' ? paraIso(e.value) : e.value;
+  });
+  ocupado(true);
+  chamar('api_criarDesvio', dados)
+    .then(function (r) {
+      ocupado(false);
+      aviso('Desvio ' + r.codigo + ' criado.', 'ok');
+      abrirCard(r.codigo);
+    })
+    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+}
+
+
+/* ===========================================================================
+ *  FORMULÁRIO PÚBLICO — réplica do formulário compartilhável do Pipefy
+ * ===========================================================================
+ *  Usa `chamar`, `esc` e `aviso`, que já existem nas duas versões:
+ *   • na planilha, a página Formulario.html define os três antes de incluir
+ *     este arquivo;
+ *   • no site, eles já vêm do próprio sistema (a mesma página serve as duas
+ *     telas, separadas por #formulario no endereço).
+ * ======================================================================== */
+
+var FM_DEF = null;
+var FM_VALORES = {};
+
+function fmVisivel(c) {
+  return !c.condicao || FM_VALORES[c.condicao.campo] === c.condicao.valor;
+}
+
+function fmDefinir(campo, valor) {
+  FM_VALORES[campo] = valor;
+  fmDesenhar();
+}
+
+function fmDesenhar() {
+  var campos = FM_DEF.campos.filter(fmVisivel).map(function (c) {
+    var v = FM_VALORES[c.id] || '';
+    var corpo;
+    if (c.tipo === 'textoLongo') {
+      corpo = '<textarea class="campo" rows="5" oninput="fmDefinirSemRedesenhar(\'' + c.id + '\', this.value)">' + esc(v) + '</textarea>';
+    } else if (c.tipo === 'datahora') {
+      corpo = '<input type="datetime-local" class="campo" value="' + esc(v) + '" oninput="fmDefinirSemRedesenhar(\'' + c.id + '\', this.value)" />';
+    } else if (c.tipo === 'selecao' || c.tipo === 'selecaoFixa') {
+      var itens = FM_DEF.opcoes[c.origem] || [];
+      corpo = '<select class="campo" onchange="fmDefinir(\'' + c.id + '\', this.value)"><option value="">Selecione…</option>' +
+        itens.map(function (i) {
+          var nome = i.nome !== undefined ? i.nome : i;
+          return '<option' + (v === nome ? ' selected' : '') + '>' + esc(nome) + '</option>';
+        }).join('') + '</select>';
+    } else if (c.tipo === 'simNao') {
+      corpo = '<div class="flex gap-2">' + ['Sim', 'Não', 'Não sei'].map(function (o) {
+        return '<button type="button" onclick="fmDefinir(\'' + c.id + '\', \'' + o + '\')" class="rounded-md border px-4 py-2 text-sm font-medium ' +
+          (v === o ? 'border-paipe-azul bg-blue-50 text-paipe-azul' : 'border-paipe-borda bg-white') + '">' + o + '</button>';
+      }).join('') + '</div>';
+    } else {
+      corpo = '<input class="campo" value="' + esc(v) + '" oninput="fmDefinirSemRedesenhar(\'' + c.id + '\', this.value)" />';
+    }
+    return '<div><label class="mb-1 block text-sm font-medium">' + esc(c.rotulo) +
+      (c.obrigatorio ? ' <span class="text-red-500">*</span>' : '') + '</label>' + corpo + '</div>';
+  }).join('');
+
+  document.getElementById('raiz').innerHTML =
+    '<div class="py-10"><div class="painel mx-auto max-w-2xl p-8">' +
+      '<p class="text-2xl font-bold lowercase tracking-tight text-paipe-roxo">rumi</p>' +
+      '<h1 class="mt-2 text-xl font-semibold">' + esc(FM_DEF.titulo) + '</h1>' +
+      '<p class="mb-6 text-sm text-paipe-suave">' + esc(FM_DEF.subtitulo) + '</p>' +
+      '<div class="space-y-4">' + campos + '</div>' +
+      '<button class="botao-primario mt-6 w-full justify-center" id="fmEnviar" onclick="fmEnviar()">Enviar desvio</button>' +
+    '</div></div>';
+}
+
+/** Digitar não pode redesenhar a tela (o cursor se perderia). */
+function fmDefinirSemRedesenhar(campo, valor) {
+  FM_VALORES[campo] = valor;
+}
+
+function fmEnviar() {
+  var faltando = FM_DEF.campos.filter(fmVisivel).filter(function (c) {
+    return c.obrigatorio && !FM_VALORES[c.id];
+  });
+  if (faltando.length) {
+    aviso('Preencha: ' + faltando.map(function (c) { return c.rotulo; }).join(', '), 'erro');
+    return;
+  }
+  var dados = {};
+  FM_DEF.campos.filter(fmVisivel).forEach(function (c) {
+    if (FM_VALORES[c.id]) {
+      dados[c.id] = c.tipo === 'datahora' ? new Date(FM_VALORES[c.id]).toISOString() : FM_VALORES[c.id];
+    }
+  });
+  var botao = document.getElementById('fmEnviar');
+  botao.disabled = true;
+  botao.textContent = 'Enviando…';
+  chamar('api_enviarFormularioPublico', dados)
+    .then(function (r) {
+      document.getElementById('raiz').innerHTML =
+        '<div class="grid min-h-screen place-items-center px-4"><div class="painel max-w-md p-8 text-center">' +
+          '<p class="text-5xl">✅</p>' +
+          '<h1 class="mt-3 text-xl font-semibold">Desvio registrado</h1>' +
+          '<p class="mt-1 text-sm text-paipe-suave">O desvio recebeu o código <b>#' + esc(r.codigo) +
+            '</b> e já está na fase inicial do fluxo.</p>' +
+          '<button class="botao-primario mx-auto mt-5" onclick="fmIniciar()">Registrar outro desvio</button>' +
+        '</div></div>';
+    })
+    .catch(function (e) {
+      botao.disabled = false;
+      botao.textContent = 'Enviar desvio';
+      aviso(e.message, 'erro');
+    });
+}
+
+function fmIniciar() {
+  window.RUMI_NA_SESSAO = false;
+  FM_VALORES = {};
+  document.getElementById('raiz').innerHTML =
+    '<div class="grid min-h-screen place-items-center"><div class="text-center">' +
+    '<p class="text-3xl font-bold lowercase tracking-tight text-paipe-roxo">rumi</p>' +
+    '<p class="mt-2 text-sm text-paipe-suave">Carregando o formulário…</p></div></div>';
+  chamar('api_formularioPublico')
+    .then(function (d) { FM_DEF = d; fmDesenhar(); })
+    .catch(function (e) {
+      document.getElementById('raiz').innerHTML =
+        '<div class="grid min-h-screen place-items-center px-4"><div class="painel max-w-md p-8 text-center">' +
+        '<p class="font-semibold text-red-600">Não foi possível abrir o formulário</p>' +
+        '<p class="mt-2 text-sm text-paipe-suave">' + esc(e.message) + '</p></div></div>';
+    });
+}
+
+
+/* ---------------------------------------------------------------------------
+ * Entrada no sistema: e-mail e senha conferidos contra a aba USUARIOS.
+ * ------------------------------------------------------------------------ */
+
+function telaCentral(interno) {
+  window.RUMI_NA_SESSAO = false;
+  document.getElementById('raiz').innerHTML =
+    '<div class="grid min-h-screen place-items-center px-4" style="background:linear-gradient(135deg,#f1f5f9,#e2e8f0)">' +
+    '<div class="painel w-full max-w-sm p-7">' + interno + '</div></div>';
+  if (document.getElementById('camada')) document.getElementById('camada').innerHTML = '';
+}
+
+function mostrarLogin(mensagem) {
+  telaCentral(
+    '<p class="text-3xl font-bold lowercase tracking-tight text-paipe-roxo">rumi</p>' +
+    '<p class="mb-6 text-sm text-paipe-suave">Gerenciamento dos Desvios</p>' +
+    (mensagem ? '<p class="mb-3 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">' + esc(mensagem) + '</p>' : '') +
+    '<label class="rotulo">E-mail</label>' +
+    '<input class="campo mb-3" id="loginEmail" type="email" autocomplete="username" />' +
+    '<label class="rotulo">Senha</label>' +
+    '<input class="campo mb-4" id="loginSenha" type="password" autocomplete="current-password" />' +
+    '<p id="loginErro" class="mb-3 hidden rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"></p>' +
+    '<button class="botao-primario w-full justify-center" id="loginBotao">Entrar</button>' +
+    rumiLinksLogin()
+  );
+  var entrar = function () { fazerLogin(); };
+  document.getElementById('loginBotao').addEventListener('click', entrar);
+  ['loginEmail', 'loginSenha'].forEach(function (id) {
+    document.getElementById(id).addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter') entrar();
+    });
+  });
+  document.getElementById('loginEmail').focus();
+}
+
+function erroLogin(texto) {
+  var alvo = document.getElementById('loginErro');
+  if (!alvo) return;
+  alvo.textContent = texto;
+  alvo.classList.remove('hidden');
+}
+
+function fazerLogin() {
+  var email = document.getElementById('loginEmail').value.trim();
+  var senha = document.getElementById('loginSenha').value;
+  var botao = document.getElementById('loginBotao');
+  botao.disabled = true;
+  botao.textContent = 'Entrando…';
+  enviarApi('login', { email: email, senha: senha })
+    .then(function (r) {
+      guardarToken(r.token);
+      E.aba = 'inicio';
+      if (r.precisaTrocarSenha) return mostrarTrocaSenha(true);
+      iniciar();
+    })
+    .catch(function (e) {
+      botao.disabled = false;
+      botao.textContent = 'Entrar';
+      erroLogin(e.message);
+    });
+}
+
+function mostrarTrocaSenha(obrigatoria) {
+  telaCentral(
+    '<p class="text-xl font-semibold">' + (obrigatoria ? 'Crie sua senha' : 'Trocar senha') + '</p>' +
+    '<p class="mb-5 text-sm text-paipe-suave">' +
+      (obrigatoria ? 'Este é o seu primeiro acesso. Escolha uma senha só sua.' : 'Escolha uma nova senha de pelo menos 8 caracteres.') + '</p>' +
+    '<label class="rotulo">Senha atual</label>' +
+    '<input class="campo mb-3" id="tsAtual" type="password" autocomplete="current-password" />' +
+    '<label class="rotulo">Nova senha</label>' +
+    '<input class="campo mb-3" id="tsNova" type="password" autocomplete="new-password" />' +
+    '<label class="rotulo">Repita a nova senha</label>' +
+    '<input class="campo mb-4" id="tsRepete" type="password" autocomplete="new-password" />' +
+    '<p id="loginErro" class="mb-3 hidden rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"></p>' +
+    '<button class="botao-primario w-full justify-center" id="tsBotao">Salvar senha</button>' +
+    (obrigatoria ? '' : '<button class="botao mt-2 w-full justify-center" onclick="iniciar()">Cancelar</button>')
+  );
+  document.getElementById('tsBotao').addEventListener('click', function () {
+    var nova = document.getElementById('tsNova').value;
+    if (nova.length < 8) return erroLogin('A nova senha precisa ter pelo menos 8 caracteres.');
+    if (nova !== document.getElementById('tsRepete').value) return erroLogin('As duas senhas não são iguais.');
+    var botao = document.getElementById('tsBotao');
+    botao.disabled = true;
+    botao.textContent = 'Salvando…';
+    enviarApi('trocarSenha', { senhaAtual: document.getElementById('tsAtual').value, senhaNova: nova })
+      .then(function (r) {
+        // trocar a senha encerra as sessões antigas, inclusive esta; o servidor
+        // devolve um token novo para quem acabou de trocar não cair fora
+        if (r && r.token) guardarToken(r.token);
+        aviso('Senha alterada.', 'ok');
+        iniciar();
+      })
+      .catch(function (e) {
+        botao.disabled = false;
+        botao.textContent = 'Salvar senha';
+        erroLogin(e.message);
+      });
+  });
+  document.getElementById('tsAtual').focus();
+}
+
+function sair() {
+  guardarToken(null);
+  E.menuConta = false;
+  mostrarLogin('');
+}
+
+/*
+ * Vigia a inatividade: se a pessoa deixou a tela aberta e sumiu, a sessão cai
+ * sozinha em vez de ficar à disposição de quem passar na frente do computador.
+ */
+function vigiarInatividade() {
+  setInterval(function () {
+    if (window.RUMI_NA_SESSAO && !tokenAtual()) {
+      mostrarLogin('Sua sessão foi encerrada por inatividade. Entre de novo.');
+    }
+  }, 60000);
+}
+
+/*
+ * Itens de sessão no menu do avatar. Dentro da planilha quem autentica é a
+ * conta Google, e não há senha nem logout; no site publicado, há os dois.
+ * O projeto desenha o menu e chama esta função (ver menuConta em Paipe_js).
+ */
+itensMenuConta = function (u) {
+  return '<button class="itemMenu" onclick="alternarMenuConta();mostrarTrocaSenha(false)">Trocar minha senha</button>' +
+    '<button class="itemMenu text-red-700" onclick="sair()">Sair do sistema</button>';
+};
+
+/* ---------------------------------------------------------------------------
+ * Rotas do site. Tudo mora na mesma página:
+ *   (sem #)       -> sistema, com login
+ *   #formulario   -> formulário público, sem login
+ * ------------------------------------------------------------------------ */
+function abrirRota() {
+  if (!enderecoApi() || enderecoApi().indexOf('http') !== 0) {
+    telaCentral(
+      '<p class="text-lg font-semibold text-red-600">Falta configurar o endereço do sistema</p>' +
+      '<p class="mt-2 text-sm text-paipe-suave">Abra este arquivo <b>index.html</b>, procure por <b>COLE_AQUI</b> no começo e coloque no lugar a URL do App da Web do Apps Script (termina em <b>/exec</b>).</p>'
+    );
+    return;
+  }
+  if ((location.hash || '').replace('#', '') === 'formulario') {
+    if (document.getElementById('camada')) document.getElementById('camada').innerHTML = '';
+    fmIniciar();
+    return;
+  }
+  if (tokenAtual()) iniciar();
+  else mostrarLogin('');
+}
+
+window.addEventListener('DOMContentLoaded', function () {
+  abrirRota();
+  vigiarInatividade();
+});
+window.addEventListener('hashchange', abrirRota);
+
+    </script>
+  </body>
+</html>
