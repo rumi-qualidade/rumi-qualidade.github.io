@@ -151,7 +151,14 @@ var CHAVE_VISTO = 'paipe.sessao.visto';
  *   • a sessão vence em 12 horas no servidor, e aqui, por inatividade, em
  *     IDLE_MINUTOS — computador deixado aberto não fica logado para sempre.
  */
-var IDLE_MINUTOS = 30;
+var IDLE_MINUTOS = 60;
+
+/* "Manter conectado": neste navegador a sessão não cai por inatividade e o
+   servidor emite um token de 30 dias (em vez de 12 horas). */
+var CHAVE_MANTER = 'paipe.sessao.manter';
+function manterConectado() {
+  try { return localStorage.getItem(CHAVE_MANTER) === '1'; } catch (e) { return false; }
+}
 
 function enderecoApi() {
   return (window.RUMI_CONFIG && window.RUMI_CONFIG.api) || '';
@@ -162,7 +169,7 @@ function tokenAtual() {
     var t = localStorage.getItem(CHAVE_TOKEN) || '';
     if (!t) return '';
     var visto = Number(localStorage.getItem(CHAVE_VISTO) || 0);
-    if (visto && Date.now() - visto > IDLE_MINUTOS * 60000) {
+    if (!manterConectado() && visto && Date.now() - visto > IDLE_MINUTOS * 60000) {
       guardarToken(null);
       return '';
     }
@@ -180,6 +187,7 @@ function guardarToken(t) {
     } else {
       localStorage.removeItem(CHAVE_TOKEN);
       localStorage.removeItem(CHAVE_VISTO);
+      localStorage.removeItem(CHAVE_MANTER);
       if (typeof rumiLimparMemoria === 'function') rumiLimparMemoria();
     }
   } catch (e) {}
@@ -237,7 +245,8 @@ function enviarApi(acao, argumentos) {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     redirect: 'follow',
-    body: JSON.stringify({ acao: acao, argumentos: argumentos || {}, token: token })
+    body: JSON.stringify({ acao: acao, token: token,
+      argumentos: manterConectado() ? Object.assign({}, argumentos || {}, { __manter: true }) : (argumentos || {}) })
   })
     .catch(function () { throw new Error('Sem conexão com o servidor. Confira a sua internet e tente de novo.'); })
     .then(function (r) { return r.text(); })
@@ -737,6 +746,7 @@ function iniciar() {
       E.notificacoes = n || [];
       window.RUMI_NA_SESSAO = true;
       desenhar();
+      if (typeof rumiReabrirJanela === 'function') rumiReabrirJanela();
       return carregarAba();
     })
     .catch(function (e) {
@@ -1179,7 +1189,10 @@ function pfNovoCard() {
  *  direita: ações e "Mover card para fase".
  */
 function rumiJanela(esq, meio, dir, fechar) {
-  return '<div class="fixed inset-0 z-50 flex items-center justify-center p-3 md:p-6" style="background:rgba(15,23,42,.45)" onclick="if(event.target===this)' + fechar + '()">' +
+  // só fecha ao clicar no fundo escuro se o clique COMEÇOU no fundo: selecionar um
+  // texto e soltar o mouse fora da janela não pode fechar o card
+  return '<div class="fixed inset-0 z-50 flex items-center justify-center p-3 md:p-6" style="background:rgba(15,23,42,.45)" ' +
+    'onmousedown="this._md=(event.target===this)" onclick="if(event.target===this&&this._md)rumiFecharJanela(\'' + fechar + '\')">' +
     '<div class="flex h-full max-h-[94vh] w-full max-w-[1320px] flex-col overflow-hidden rounded-xl bg-white shadow-2xl lg:flex-row">' +
       '<div class="rolagem min-w-0 overflow-y-auto lg:flex-[1.2]">' + esq + '</div>' +
       (meio ? '<div class="rolagem min-w-0 overflow-y-auto border-t border-paipe-borda bg-slate-50 lg:flex-1 lg:border-l lg:border-t-0">' + meio + '</div>' : '') +
@@ -1290,7 +1303,7 @@ function desenharCardPipefy() {
   // ---- direita
   var dir = '<div class="flex items-center justify-end gap-1 border-b border-paipe-borda px-3 py-3">' +
       (c.desvio && typeof abrirCard === 'function' && !E.cardAberto ? '<button class="botao px-2 py-1 text-xs" onclick="pfAbrirDesvio(\'' + esc(c.codigo) + '\')">Abrir em Desvios</button>' : '') +
-      '<button class="rounded p-1.5 hover:bg-slate-100" title="Fechar (Esc)" onclick="fecharCardPipefy()">' + icone('fechar', 18) + '</button>' +
+      '<button class="rounded p-1.5 hover:bg-slate-100" title="Fechar (Esc)" onclick="rumiFecharJanela(\'fecharCardPipefy\')">' + icone('fechar', 18) + '</button>' +
     '</div><div class="flex flex-col gap-5 p-4">' +
       (d.podeEditar ? '<div class="flex gap-2">' + (st.editando
         ? '<button class="botao flex-1 justify-center" onclick="pfEditar(false)">Cancelar</button><button class="botao-primario flex-1 justify-center" onclick="pfSalvar()">Salvar</button>'
@@ -1713,7 +1726,7 @@ function desenharDetalhe() {
   var permitidas = {};
   (d.transicoes || []).forEach(function (t) { permitidas[t.para] = !!t.permitida; });
   var dir = '<div class="flex items-center justify-end gap-1 border-b border-paipe-borda px-3 py-3">' +
-      '<button class="rounded p-1.5 hover:bg-slate-100" title="Fechar (Esc)" onclick="fecharCard()">' + icone('fechar', 18) + '</button>' +
+      '<button class="rounded p-1.5 hover:bg-slate-100" title="Fechar (Esc)" onclick="rumiFecharJanela(\'fecharCard\')">' + icone('fechar', 18) + '</button>' +
     '</div><div class="flex flex-col gap-5 p-4">' +
       (podeEditar ? '<div class="flex gap-2">' + (E.editando
         ? '<button class="botao flex-1 justify-center" onclick="alternarEdicao(false)">Cancelar</button><button class="botao-primario flex-1 justify-center" onclick="salvarDesvio()">Salvar</button>'
@@ -1731,6 +1744,123 @@ function desenharDetalhe() {
     '</div>';
 
   el('camada').innerHTML = rumiJanela(esq, meio, dir, 'fecharCard');
+}
+
+// ========================================= não perder o que a pessoa digitou
+/*
+ * Um card só fecha quando a pessoa manda. E, se houver algo digitado e ainda
+ * não salvo, o Rumi pergunta antes de fechar (X, tecla Esc ou clique fora).
+ */
+
+/** Algum campo desta área foi alterado desde que a tela foi desenhada? */
+function rumiFormAlterado(raiz) {
+  if (!raiz) return false;
+  return Array.prototype.some.call(raiz.querySelectorAll('input, textarea, select'), function (x) {
+    if (x.tagName === 'SELECT') {
+      var padrao = 0;
+      for (var i = 0; i < x.options.length; i++) if (x.options[i].defaultSelected) { padrao = i; break; }
+      return x.selectedIndex !== padrao;
+    }
+    if (['hidden', 'button', 'submit', 'file'].indexOf(x.type) >= 0) return false;
+    if (x.type === 'checkbox' || x.type === 'radio') return x.checked !== x.defaultChecked;
+    return String(x.value) !== String(x.defaultValue);
+  });
+}
+
+function rumiAlteracoesPendentes() {
+  if (E.pfCard && E.pfCard.editando && Object.keys(E.pfCard.rascunho || {}).length) return true;
+  if (E.cardAberto && !E.pfCard && E.editando && Object.keys(E.rascunho || {}).length) return true;
+  return rumiFormAlterado(document.getElementById('camada'));
+}
+
+/** Fecha a janela (nome = função que fecha), perguntando antes se há algo não salvo. */
+function rumiFecharJanela(nome) {
+  if (rumiAlteracoesPendentes() &&
+      !confirm('Você tem alterações que ainda não foram salvas.\n\nFechar mesmo assim e perder o que digitou?')) return;
+  if (typeof window[nome] === 'function') window[nome]();
+}
+
+/** Tecla Esc: fecha a janela de cima, uma de cada vez, sem perder digitação. */
+function rumiEsc() {
+  if (E.pfCard) { rumiFecharJanela('fecharCardPipefy'); return; }
+  if (E.cardAberto) { rumiFecharJanela('fecharCard'); return; }
+  var c = document.getElementById('camada');
+  if (!c || !c.innerHTML) return;
+  if (rumiFormAlterado(c) && !confirm('Fechar esta janela?\n\nO que foi digitado e ainda não foi salvo será perdido.')) return;
+  c.innerHTML = '';
+}
+
+/**
+ * A sessão caiu com um card aberto (inatividade ou validade): a tela de entrada
+ * cobre tudo, mas o card e o que foi digitado nos campos continuam na memória
+ * da página. Quando a MESMA pessoa entra de novo, o card reaparece como estava.
+ * Se entrar outra pessoa, nada do anterior é mostrado.
+ */
+function rumiReabrirJanela() {
+  var email = (E.meta && E.meta.usuario && E.meta.usuario.email) || '';
+  var mesmaPessoa = !!email && window.RUMI_DONO_DA_TELA === email;
+  window.RUMI_DONO_DA_TELA = email;
+  if (!mesmaPessoa) {
+    E.pfCard = null; E.cardAberto = null; E.detalhe = null; E.editando = false; E.rascunho = {};
+    return;
+  }
+  var c = document.getElementById('camada');
+  if (!c || c.innerHTML) return;
+  if (E.pfCard && E.pfCard.dados) { desenharCardPipefy(); aviso('Você entrou de novo. O card voltou como estava; confira e salve.'); }
+  else if (E.cardAberto && E.detalhe) { desenharDetalhe(); aviso('Você entrou de novo. O desvio voltou como estava; confira e salve.'); }
+}
+
+/** Redesenha a janela aberta sem tirar as colunas do ponto em que estavam roladas. */
+function rumiMantendoRolagem(desenharDeNovo) {
+  var pos = Array.prototype.map.call(document.querySelectorAll('#camada .rolagem'), function (x) { return x.scrollTop; });
+  desenharDeNovo();
+  Array.prototype.forEach.call(document.querySelectorAll('#camada .rolagem'), function (x, i) { if (pos[i]) x.scrollTop = pos[i]; });
+}
+
+/*
+ * Aviso visível enquanto o servidor trabalha (salvar, mover, abrir): sem ele a
+ * pessoa não sabe se o clique valeu e clica de novo ou fecha a tela. Aparece
+ * depois de meio segundo e some sozinho, no máximo, em um minuto.
+ */
+var rumiOcupadoBase = ocupado;
+var rumiOcupadoT = null, rumiOcupadoFim = null;
+ocupado = function (v) {
+  rumiOcupadoBase(v);
+  var b = document.getElementById('rumiOcupado');
+  clearTimeout(rumiOcupadoT);
+  clearTimeout(rumiOcupadoFim);
+  if (!v) { if (b) b.style.display = 'none'; return; }
+  rumiOcupadoT = setTimeout(function () {
+    if (!b) {
+      b = document.createElement('div');
+      b.id = 'rumiOcupado';
+      b.setAttribute('style', 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:70;background:#0f172a;color:#fff;' +
+        'font:600 12px Inter,Segoe UI,system-ui,sans-serif;padding:7px 16px;border-radius:999px;box-shadow:0 4px 14px rgba(15,23,42,.3)');
+      b.textContent = 'Aguarde, processando…';
+      document.body.appendChild(b);
+    }
+    b.style.display = '';
+    rumiOcupadoFim = setTimeout(function () { b.style.display = 'none'; }, 60000);
+  }, 500);
+};
+
+/**
+ * Quem está usando (digitando, clicando, rolando a tela) não é derrubado por
+ * inatividade. Antes só contavam as idas ao servidor: preencher um card longo
+ * por mais tempo que o limite derrubava a sessão e perdia o que foi digitado.
+ */
+function rumiVigiarUso() {
+  var ultimo = 0;
+  var marcar = function () {
+    var agora = Date.now();
+    if (agora - ultimo < 15000) return;
+    ultimo = agora;
+    try {
+      // tokenAtual() primeiro: se o limite já passou, a sessão cai em vez de reviver
+      if (typeof tokenAtual === 'function' && tokenAtual() && typeof marcarAtividade === 'function') marcarAtividade();
+    } catch (e) { /* sem armazenamento: nada a marcar */ }
+  };
+  ['keydown', 'mousedown', 'touchstart', 'wheel'].forEach(function (ev) { document.addEventListener(ev, marcar, true); });
 }
 
 // ================================================= perfis, excluir e lixeira
@@ -1883,12 +2013,20 @@ function rumiAtualizarTela(nome, args, novo) {
     // quem está digitando (comentário, busca, formulário) não é interrompido:
     // o dado novo fica guardado e aparece na próxima ação
     var livre = !rumiDigitando();
+    // card aberto: só redesenha se não houver nada digitado e ainda não salvo
+    // (comentário, ação, campos), e sem tirar a pessoa do ponto em que estava lendo
     if (nome === 'api_pipefyCard') {
-      if (E.pfCard && E.pfCard.codigo === String(args[1]) && !E.pfCard.editando && livre) { E.pfCard.dados = novo; desenharCardPipefy(); }
+      if (E.pfCard && E.pfCard.codigo === String(args[1]) && !E.pfCard.editando && livre && !rumiAlteracoesPendentes()) {
+        E.pfCard.dados = novo;
+        rumiMantendoRolagem(desenharCardPipefy);
+      }
       return;
     }
     if (nome === 'api_desvio') {
-      if (E.cardAberto && String(E.cardAberto) === String(args[1]) && !E.editando && livre) { E.detalhe = novo; desenharDetalhe(); }
+      if (E.cardAberto && !E.pfCard && String(E.cardAberto) === String(args[1]) && !E.editando && livre && !rumiAlteracoesPendentes()) {
+        E.detalhe = novo;
+        rumiMantendoRolagem(desenharDetalhe);
+      }
       return;
     }
     if (nome === 'api_pipefyCards') {
@@ -1901,9 +2039,22 @@ function rumiAtualizarTela(nome, args, novo) {
   } catch (e) { /* a próxima navegação mostra o dado novo */ }
 }
 
+var rumiGravando = {};
+
 chamar = function (nome) {
   var args = Array.prototype.slice.call(arguments);
-  if (RUMI_ESCRITA.test(nome)) { rumiLimparMemoria(); return rumiChamarRede.apply(null, args); }
+  if (RUMI_ESCRITA.test(nome)) {
+    // dois cliques seguidos no mesmo botão (o servidor leva alguns segundos)
+    // não gravam duas vezes: o segundo pega carona no pedido que já saiu
+    var igual = JSON.stringify(args);
+    if (rumiGravando[igual]) return rumiGravando[igual];
+    rumiLimparMemoria();
+    var pedido = rumiChamarRede.apply(null, args);
+    rumiGravando[igual] = pedido;
+    var soltar = function () { delete rumiGravando[igual]; };
+    pedido.then(soltar, soltar);
+    return pedido;
+  }
   if (RUMI_LEITURAS.indexOf(nome) < 0) return rumiChamarRede.apply(null, args);
   var chave = rumiPrefixo() + JSON.stringify(args);
   var guardado = rumiLer(chave);
@@ -2933,8 +3084,7 @@ function fecharCard() {
 /* Esc fecha o painel do card, como em qualquer janela sobreposta. */
 document.addEventListener('keydown', function (ev) {
   if (ev.key !== 'Escape') return;
-  if (E.cardAberto) { fecharCard(); return; }
-  if (el('camada') && el('camada').innerHTML) el('camada').innerHTML = '';
+  rumiEsc();
 });
 
 function irAbaDetalhe(aba) {
@@ -2959,7 +3109,7 @@ function valorCampo(campo) {
 
 
 function painelLateral(interno) {
-  return '<div class="fixed inset-0 z-40 flex justify-end" style="background:rgba(15,23,42,.3)" onclick="if(event.target===this)fecharCard()">' +
+  return '<div class="fixed inset-0 z-40 flex justify-end" style="background:rgba(15,23,42,.3)" onmousedown="this._md=(event.target===this)" onclick="if(event.target===this&&this._md)rumiFecharJanela(\'fecharCard\')">' +
     '<div class="rolagem flex h-full w-full max-w-5xl flex-col overflow-y-auto bg-paipe-fundo shadow-2xl">' + interno + '</div></div>';
 }
 
@@ -3273,7 +3423,7 @@ function abrirNovoDesvio() {
   el('camada').innerHTML = painelLateral(
     '<header class="sticky top-0 z-10 border-b border-paipe-borda bg-white px-6 py-4">' +
       '<div class="flex items-center"><h2 class="text-lg font-semibold">Novo desvio</h2>' +
-      '<button class="ml-auto rounded p-1.5 hover:bg-slate-100" onclick="fecharCard()">' + icone('fechar', 18) + '</button></div>' +
+      '<button class="ml-auto rounded p-1.5 hover:bg-slate-100" onclick="rumiFecharJanela(\'fecharCard\')">' + icone('fechar', 18) + '</button></div>' +
     '</header>' +
     '<div class="flex flex-col gap-4 p-6">' +
       '<section class="painel p-4"><h3 class="mb-3 text-sm font-semibold">Identificação</h3><div class="grid gap-4 md:grid-cols-2">' +
@@ -3462,7 +3612,9 @@ function mostrarLogin(mensagem) {
     '<label class="rotulo">E-mail</label>' +
     '<input class="campo mb-3" id="loginEmail" type="email" autocomplete="username" />' +
     '<label class="rotulo">Senha</label>' +
-    '<input class="campo mb-4" id="loginSenha" type="password" autocomplete="current-password" />' +
+    '<input class="campo mb-3" id="loginSenha" type="password" autocomplete="current-password" />' +
+    '<label class="mb-4 flex cursor-pointer items-start gap-2 text-sm text-slate-700"><input type="checkbox" id="loginManter" class="mt-0.5" />' +
+      '<span>Manter conectado neste computador<br><span class="text-xs text-paipe-suave">Não marque em computador compartilhado.</span></span></label>' +
     '<p id="loginErro" class="mb-3 hidden rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"></p>' +
     '<button class="botao-primario w-full justify-center" id="loginBotao">Entrar</button>' +
     rumiLinksLogin()
@@ -3490,6 +3642,11 @@ function fazerLogin() {
   var botao = document.getElementById('loginBotao');
   botao.disabled = true;
   botao.textContent = 'Entrando…';
+  var caixaManter = document.getElementById('loginManter');
+  try {
+    if (caixaManter && caixaManter.checked) localStorage.setItem(CHAVE_MANTER, '1');
+    else localStorage.removeItem(CHAVE_MANTER);
+  } catch (e) {}
   enviarApi('login', { email: email, senha: senha })
     .then(function (r) {
       guardarToken(r.token);
@@ -3498,6 +3655,7 @@ function fazerLogin() {
       iniciar();
     })
     .catch(function (e) {
+      try { localStorage.removeItem(CHAVE_MANTER); } catch (x) {}
       botao.disabled = false;
       botao.textContent = 'Entrar';
       erroLogin(e.message);
@@ -3545,6 +3703,7 @@ function mostrarTrocaSenha(obrigatoria) {
 
 function sair() {
   guardarToken(null);
+  window.RUMI_DONO_DA_TELA = null;
   E.menuConta = false;
   mostrarLogin('');
 }
@@ -3554,6 +3713,7 @@ function sair() {
  * sozinha em vez de ficar à disposição de quem passar na frente do computador.
  */
 function vigiarInatividade() {
+  if (typeof rumiVigiarUso === 'function') rumiVigiarUso();
   setInterval(function () {
     if (window.RUMI_NA_SESSAO && !tokenAtual()) {
       mostrarLogin('Sua sessão foi encerrada por inatividade. Entre de novo.');
