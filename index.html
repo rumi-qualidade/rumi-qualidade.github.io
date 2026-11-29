@@ -221,7 +221,9 @@ var ARGUMENTOS_API = {
   api_pipefyPipes: [], api_pipefyCards: ['pipe'], api_pipefyCard: ['codigo'],
   api_pipefyComentar: ['codigo', 'texto'], api_pipefyMover: ['codigo', 'fase'],
   api_pipefySalvarCampos: ['codigo', 'alteracoes'], api_pipefyCriarCard: ['pipe', 'titulo'],
-  api_salvarBaseAnexos: ['url'], api_nomesUsuarios: []
+  api_salvarBaseAnexos: ['url'], api_nomesUsuarios: [],
+  api_excluirDesvio: ['codigo'], api_pipefyExcluirCard: ['codigo'],
+  api_lixeira: [], api_restaurarLixeira: ['id']
 };
 
 function enviarApi(acao, argumentos) {
@@ -484,7 +486,7 @@ function menuConta(u) {
           '<p class="mt-1.5 inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600">' + esc(u.papel) + '</p>' +
         '</div>' +
         itens +
-        (['ADMIN', 'GESTOR'].indexOf(u.papel) >= 0 ?
+        (['DESENVOLVEDOR', 'ADMIN', 'GESTOR'].indexOf(u.papel) >= 0 ?
           '<button class="itemMenu" onclick="alternarMenuConta();irPara(\'gerenciar\')">' + icone('engrenagem', 15) + ' Gerenciar o sistema</button>' : '') +
       '</div>' : '') +
     '</div>';
@@ -1300,6 +1302,7 @@ function desenharCardPipefy() {
         (c.finalizadoEm ? '<div><p class="rotulo">Finalizado em</p><p class="text-sm">' + dataHora(c.finalizadoEm) + '</p></div>' : '') +
         (c.atualizadoEm ? '<div><p class="rotulo">Atualizado em</p><p class="text-sm">' + dataHora(c.atualizadoEm) + '</p></div>' : '') +
       '</div>' +
+      (d.podeEditar && !st.editando ? rumiBotaoExcluir('pfExcluirCard()', 'Excluir card') : '') +
     '</div>';
 
   el('camada').innerHTML = rumiJanela(esq, meio, dir, 'fecharCardPipefy');
@@ -1451,7 +1454,7 @@ function abrirCardPipefyNaAba(cod, aba) {
 function pfAvisoBase(base) {
   return base ? '' : '<p class="mb-3 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">' +
     'Os arquivos ainda não abrem porque o endereço da pasta <b>Rumi-Anexos</b> no OneDrive não foi informado. ' +
-    'Um ADMIN configura em <b>Gerenciar &gt; Migração e lacunas</b>.</p>';
+    'O desenvolvedor do Rumi configura em <b>Gerenciar &gt; Migração e lacunas</b>.</p>';
 }
 
 /** Lista (datalist) com os nomes dos usuários cadastrados, para o campo Responsável. */
@@ -1566,7 +1569,7 @@ function pfAbaConexoes(d) {
 
 function painelAnexosOneDrive() {
   var atual = (E.meta.parametros || {})['anexos.baseUrl'] || '';
-  var ehAdmin = E.meta.usuario.papel === 'ADMIN';
+  var ehAdmin = E.meta.usuario.papel === 'DESENVOLVEDOR';
   return '<section class="painel mb-6 p-4"><h3 class="text-sm font-semibold">Arquivos no OneDrive</h3>' +
     '<p class="mt-1 text-xs text-paipe-suave">Os anexos, os e-mails originais e o card.json de cada card ficam na pasta <b>Rumi-Anexos</b> do OneDrive da empresa. ' +
       'Abra essa pasta no OneDrive pelo navegador e cole aqui o endereço da barra de endereços.</p>' +
@@ -1724,9 +1727,93 @@ function desenharDetalhe() {
         (c.unidade ? '<div><p class="rotulo">Unidade</p><p class="text-sm">' + esc(c.unidade) + '</p></div>' : '') +
         (c.criticidade ? '<div><p class="rotulo">Criticidade</p><p class="text-sm">' + esc(c.criticidade) + '</p></div>' : '') +
       '</div>' +
+      (podeEditar && !E.editando ? rumiBotaoExcluir('excluirDesvioDaTela()', 'Excluir desvio') : '') +
     '</div>';
 
   el('camada').innerHTML = rumiJanela(esq, meio, dir, 'fecharCard');
+}
+
+// ================================================= perfis, excluir e lixeira
+/*
+ * DESENVOLVEDOR faz tudo (inclusive o que é do sistema); ADMIN administra
+ * usuários, fases e a lixeira. Excluir um card ou um desvio manda para a
+ * lixeira: some das telas, mas ADMIN e DESENVOLVEDOR conseguem restaurar.
+ */
+function rumiEhAdmin(p) { return p === 'ADMIN' || p === 'DESENVOLVEDOR'; }
+
+function rumiEhDev() {
+  return !!(E.meta && E.meta.usuario && E.meta.usuario.papel === 'DESENVOLVEDOR');
+}
+
+/** Perfis que quem está logado pode dar: só o desenvolvedor concede DESENVOLVEDOR. */
+/* (fica por último na lista, para nunca ser a opção que já vem marcada) */
+function rumiPapeis(lista) { return rumiEhDev() ? lista.concat(['DESENVOLVEDOR']) : lista; }
+
+function rumiSecoesGerenciar() {
+  var p = E.meta && E.meta.usuario && E.meta.usuario.papel;
+  return SECOES_GERENCIAR.filter(function (s) {
+    if (s[0] === 'migracao') return p === 'DESENVOLVEDOR';
+    if (s[0] === 'lixeira') return rumiEhAdmin(p);
+    return true;
+  });
+}
+
+function rumiBotaoExcluir(acao, rotulo) {
+  return '<div class="border-t border-paipe-borda pt-4">' +
+    '<button class="botao w-full justify-center text-red-700" onclick="' + acao + '">' + icone('lixeira', 15) + ' ' + rotulo + '</button>' +
+    '<p class="mt-1.5 text-[11px] text-paipe-suave">Vai para a lixeira. Um administrador consegue restaurar.</p></div>';
+}
+
+function pfExcluirCard() {
+  var st = E.pfCard;
+  if (!st || !st.dados) return;
+  var c = st.dados.card;
+  if (!confirm('Excluir o card "' + (c.titulo || c.codigo) + '"?\n\nEle sai de todas as telas e vai para a lixeira. ' +
+      'Fica registrado quem excluiu, e um administrador consegue restaurar.')) return;
+  ocupado(true);
+  chamar('api_pipefyExcluirCard', c.codigo)
+    .then(function () { ocupado(false); aviso('Card enviado para a lixeira.', 'ok'); fecharCardPipefy(true); })
+    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+}
+
+function excluirDesvioDaTela() {
+  var d = E.detalhe;
+  if (!d || !E.cardAberto) return;
+  var c = d.campos;
+  if (!confirm('Excluir o desvio #' + c.codigo + ' — ' + c.titulo + '?\n\nEle sai de todas as telas, relatórios e avisos e vai para a lixeira. ' +
+      'Fica registrado quem excluiu, e um administrador consegue restaurar.')) return;
+  ocupado(true);
+  chamar('api_excluirDesvio', c.codigo)
+    .then(function () { ocupado(false); aviso('Desvio enviado para a lixeira.', 'ok'); fecharCard(); })
+    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+}
+
+function secaoLixeira() {
+  var itens = E.lixeira || [];
+  return '<h2 class="mb-1 text-lg font-semibold">Lixeira</h2>' +
+    '<p class="mb-4 text-sm text-paipe-suave">Cards e desvios excluídos ficam aqui. Restaurar devolve o card para a fase em que estava, ' +
+      'com campos, comentários, ações, e-mails e anexos. Nada é apagado de vez pelo sistema.</p>' +
+    '<div class="painel overflow-hidden"><table class="tabela"><thead><tr>' +
+      '<th>Excluído em</th><th>Por</th><th>Onde estava</th><th>Código</th><th>Título</th><th></th></tr></thead><tbody>' +
+      (itens.length ? itens.map(function (x) {
+        return '<tr><td class="whitespace-nowrap text-xs">' + dataHora(x.excluidoEm) + '</td>' +
+          '<td class="text-xs">' + esc(x.excluidoPor) + '</td>' +
+          '<td class="text-xs">' + esc(x.pipe) + '</td>' +
+          '<td class="font-mono text-xs">' + esc(x.codigo) + '</td>' +
+          '<td class="max-w-md truncate" title="' + esc(x.titulo) + '">' + esc(x.titulo) + '</td>' +
+          '<td class="whitespace-nowrap"><button class="botao px-2 py-1 text-xs" onclick="restaurarLixeira(\'' + esc(x.id) + '\')">' +
+            icone('atualizar', 13) + ' Restaurar</button></td></tr>';
+      }).join('') : '<tr><td colspan="6" class="py-6 text-center text-sm text-paipe-suave">A lixeira está vazia.</td></tr>') +
+    '</tbody></table></div>';
+}
+
+function restaurarLixeira(id) {
+  var item = (E.lixeira || []).filter(function (x) { return x.id === id; })[0];
+  if (!confirm('Restaurar ' + (item ? '"' + (item.titulo || item.codigo) + '"' : 'este card') + '?\n\nEle volta para as telas, na fase em que estava.')) return;
+  ocupado(true);
+  chamar('api_restaurarLixeira', id)
+    .then(function () { aviso('Card restaurado.', 'ok'); return carregarAba(); })
+    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
 }
 
 // ======================================= memória no navegador (velocidade)
@@ -1739,7 +1826,7 @@ function desenharDetalhe() {
  */
 var RUMI_LEITURAS = ['api_meta', 'api_quadro', 'api_lista', 'api_kpi', 'api_acoes', 'api_relatorios',
   'api_pipefyPipes', 'api_pipefyCards', 'api_pipefyCard', 'api_desvio'];
-var RUMI_ESCRITA = /salvar|mover|criar|comentar|excluir|definir|revogar|trocar|marcar|importar|enviar|verificar|login|cadastro|senha/i;
+var RUMI_ESCRITA = /salvar|mover|criar|comentar|excluir|restaurar|definir|revogar|trocar|marcar|importar|enviar|verificar|login|cadastro|senha/i;
 var RUMI_FRESCO_MS = 15000;
 var rumiMemoria = {};
 var rumiChamarRede = chamar;
@@ -2511,12 +2598,16 @@ var SECOES_GERENCIAR = [
   ['usuarios', 'Usuários e permissões'],
   ['fases', 'Fases e fluxo'],
   ['migracao', 'Migração e lacunas'],
+  ['lixeira', 'Lixeira'],
   ['auditoria', 'Trilha de auditoria']
 ];
 
 function carregarGerenciar() {
   if (E.gerenciarSecao === 'usuarios') {
     return chamar('api_usuarios').then(function (r) { E.usuarios = r; }).catch(function () { E.usuarios = []; });
+  }
+  if (E.gerenciarSecao === 'lixeira') {
+    return chamar('api_lixeira').then(function (r) { E.lixeira = r; });
   }
   if (E.gerenciarSecao === 'migracao') {
     return chamar('api_lacunas').then(function (r) { E.lacunas = r; });
@@ -2538,11 +2629,12 @@ function telaGerenciar() {
   if (E.gerenciarSecao === 'usuarios') corpo = secaoUsuarios(u);
   else if (E.gerenciarSecao === 'fases') corpo = secaoFases();
   else if (E.gerenciarSecao === 'migracao') corpo = secaoMigracao();
+  else if (E.gerenciarSecao === 'lixeira') corpo = secaoLixeira();
   else corpo = secaoAuditoria();
 
   return '<div class="flex min-h-0 flex-1">' +
     '<nav class="w-60 shrink-0 border-r border-paipe-borda bg-white p-3">' +
-      SECOES_GERENCIAR.map(function (s) {
+      rumiSecoesGerenciar().map(function (s) {
         return '<button onclick="irSecao(\'' + s[0] + '\')" class="block w-full rounded-md px-3 py-2 text-left text-sm font-medium transition ' +
           (E.gerenciarSecao === s[0] ? 'bg-slate-100 text-paipe-texto' : 'text-paipe-suave hover:bg-slate-50') + '">' + s[1] + '</button>';
       }).join('') +
@@ -2551,10 +2643,10 @@ function telaGerenciar() {
 }
 
 function secaoUsuarios(atual) {
-  var ehAdmin = atual.papel === 'ADMIN';
+  var ehAdmin = rumiEhAdmin(atual.papel);
   var lista = E.usuarios || [];
   return '<h2 class="mb-1 text-lg font-semibold">Usuários e permissões</h2>' +
-    '<p class="mb-4 text-sm text-paipe-suave">ADMIN administra tudo · GESTOR move cards e aprova · ANALISTA cria e edita · LEITOR só consulta. ' +
+    '<p class="mb-4 text-sm text-paipe-suave">DESENVOLVEDOR faz tudo, inclusive o que é do sistema · ADMIN administra usuários, fases e lixeira · GESTOR aprova e conclui · ANALISTA cria, preenche, move e exclui cards · LEITOR só consulta. Quem cria a própria conta entra como ANALISTA. ' +
       'Cadastrar não libera o acesso: quem entra no site precisa de uma senha, e ela é sorteada aqui.</p>' +
     (E.senhaGerada ? caixaSenhaGerada() : '') +
     (ehAdmin ?
@@ -2563,7 +2655,7 @@ function secaoUsuarios(atual) {
         '<div class="grid gap-3 md:grid-cols-4">' +
           '<input class="campo" id="novoEmail" placeholder="e-mail @empresa" />' +
           '<input class="campo" id="novoNome" placeholder="Nome" />' +
-          '<select class="campo" id="novoPapel">' + ['ANALISTA', 'GESTOR', 'ADMIN', 'LEITOR'].map(function (p) { return '<option>' + p + '</option>'; }).join('') + '</select>' +
+          '<select class="campo" id="novoPapel">' + rumiPapeis(['ANALISTA', 'GESTOR', 'ADMIN', 'LEITOR']).map(function (p) { return '<option>' + p + '</option>'; }).join('') + '</select>' +
           '<button class="botao-primario justify-center" onclick="salvarUsuario()">Cadastrar e gerar senha</button>' +
         '</div>' +
         '<p class="mt-2 text-xs text-paipe-suave">A senha provisória é sorteada pelo sistema e aparece aqui uma única vez. ' +
@@ -2576,9 +2668,9 @@ function secaoUsuarios(atual) {
         return '<tr' + (x.ativo ? '' : ' class="bg-slate-50 text-paipe-suave"') + '>' +
           '<td>' + esc(x.email) + (x.ehVoce ? ' <span class="pilula bg-blue-50 text-paipe-azul">você</span>' : '') + '</td>' +
           '<td>' + esc(x.nome) + '</td>' +
-          '<td>' + (ehAdmin && !x.ehVoce ?
-            '<select class="campo w-32 py-1" onchange="trocarPapel(\'' + esc(x.email) + '\', this.value)">' +
-            ['ADMIN', 'GESTOR', 'ANALISTA', 'LEITOR'].map(function (p) {
+          '<td>' + (ehAdmin && !x.ehVoce && !x.protegido ?
+            '<select class="campo w-44 py-1" onchange="trocarPapel(\'' + esc(x.email) + '\', this.value)">' +
+            rumiPapeis(['ADMIN', 'GESTOR', 'ANALISTA', 'LEITOR']).map(function (p) {
               return '<option' + (x.papel === p ? ' selected' : '') + '>' + p + '</option>';
             }).join('') + '</select>' : esc(x.papel)) + '</td>' +
           '<td class="whitespace-nowrap text-xs">' + dataHora(x.ultimoAcesso) + '</td>' +
@@ -2586,7 +2678,7 @@ function secaoUsuarios(atual) {
           '<td>' + (x.ativo ?
             '<span class="pilula bg-emerald-50 text-emerald-700">Ativo</span>' :
             '<span class="pilula bg-red-50 text-red-700">Bloqueado</span>') + '</td>' +
-          (ehAdmin ? '<td class="whitespace-nowrap">' + acoesUsuario(x) + '</td>' : '') +
+          (ehAdmin ? '<td class="whitespace-nowrap">' + (x.protegido ? '' : acoesUsuario(x)) + '</td>' : '') +
         '</tr>';
       }).join('') +
     '</tbody></table></div>' +
@@ -2717,7 +2809,7 @@ function alternarAtivo(email, ativar) {
 }
 
 function secaoFases() {
-  var ehAdmin = (E.meta && E.meta.usuario && E.meta.usuario.papel) === 'ADMIN';
+  var ehAdmin = rumiEhAdmin(E.meta && E.meta.usuario && E.meta.usuario.papel);
   return '<h2 class="mb-1 text-lg font-semibold">Fases e fluxo</h2>' +
     '<p class="mb-4 text-sm text-paipe-suave">O SLA é o prazo, em dias corridos, que um card pode ficar na fase antes de contar como atrasado. ' +
       'Os valores iniciais vieram da mediana observada nas exportações do Pipefy. ' +
@@ -3037,7 +3129,7 @@ function abaPlano(d) {
             : '<span class="pilula bg-amber-100 text-amber-800">Em aberto</span>') +
         (podeEditar ? '<span class="ml-auto flex gap-1">' +
           '<button class="rounded p-1 hover:bg-slate-100" onclick="editarAcao(' + a.seq + ')" title="Editar">' + icone('lapis', 14) + '</button>' +
-          (['ADMIN', 'GESTOR'].indexOf(E.meta.usuario.papel) >= 0 ? '<button class="rounded p-1 text-red-600 hover:bg-red-50" onclick="excluirAcao(' + a.seq + ')" title="Excluir">' + icone('lixeira', 14) + '</button>' : '') +
+          (E.meta.usuario.podeEditar ? '<button class="rounded p-1 text-red-600 hover:bg-red-50" onclick="excluirAcao(' + a.seq + ')" title="Excluir">' + icone('lixeira', 14) + '</button>' : '') +
           '</span>' : '') +
       '</header>' +
       '<dl class="grid gap-3 text-sm md:grid-cols-2">' +
