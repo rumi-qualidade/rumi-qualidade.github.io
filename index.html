@@ -2646,7 +2646,7 @@ function secaoUsuarios(atual) {
   var ehAdmin = rumiEhAdmin(atual.papel);
   var lista = E.usuarios || [];
   return '<h2 class="mb-1 text-lg font-semibold">Usuários e permissões</h2>' +
-    '<p class="mb-4 text-sm text-paipe-suave">DESENVOLVEDOR faz tudo, inclusive o que é do sistema · ADMIN administra usuários, fases e lixeira · GESTOR aprova e conclui · ANALISTA cria, preenche, move e exclui cards · LEITOR só consulta. Quem cria a própria conta entra como ANALISTA. ' +
+    '<p class="mb-4 text-sm text-paipe-suave">DESENVOLVEDOR faz tudo, inclusive o que é do sistema · ADMIN administra usuários, fases e lixeira · GESTOR e ANALISTA fazem tudo nos cards (criam, preenchem, movem, concluem e excluem) · LEITOR só consulta. Quem cria a própria conta entra como ANALISTA. ' +
       'Cadastrar não libera o acesso: quem entra no site precisa de uma senha, e ela é sorteada aqui.</p>' +
     (E.senhaGerada ? caixaSenhaGerada() : '') +
     (ehAdmin ?
