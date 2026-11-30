@@ -1829,12 +1829,14 @@ function desenharDetalhe() {
       }).join('') + '</nav>' +
     '</header>' +
     '<div class="flex flex-col gap-4 p-6">' + conteudoAbaDesvio(E.detalheAba, d) +
-      (d.lacunas.length ?
-        '<section class="painel border-amber-200 bg-amber-50 p-4">' +
-          '<h3 class="text-sm font-semibold text-amber-800">' + icone('alerta', 15) + ' Informação não disponível na migração</h3>' +
-          '<ul class="mt-2 space-y-1 text-xs text-amber-900">' + d.lacunas.map(function (g) {
-            return '<li><b>' + esc(g.campo) + '</b>: ' + esc(g.motivo) + (g.fonte ? ' <span class="text-amber-700">— origem: ' + esc(g.fonte) + '</span>' : '') + '</li>';
-          }).join('') + '</ul></section>' : '') +
+      // nota técnica da migração: só o desenvolvedor vê, e fechada (para os demais
+      // era um aviso amarelo em todo card migrado, com nomes internos de campos)
+      (rumiEhDev() && d.lacunas.length ?
+        '<details class="painel p-4 text-xs text-paipe-suave">' +
+          '<summary class="cursor-pointer font-semibold">Notas da migração do Pipefy (' + d.lacunas.length + ') · só o desenvolvedor vê</summary>' +
+          '<ul class="mt-2 space-y-1">' + d.lacunas.map(function (g) {
+            return '<li><b>' + esc(rumiNomeLacuna(g.campo)) + '</b>: ' + esc(g.motivo) + (g.fonte ? ' <span class="text-slate-400">— origem: ' + esc(g.fonte) + '</span>' : '') + '</li>';
+          }).join('') + '</ul></details>' : '') +
     '</div>';
 
   // ---- meio: fase atual
@@ -2000,6 +2002,12 @@ function rumiEhAdmin(p) { return p === 'ADMIN' || p === 'DESENVOLVEDOR'; }
 
 function rumiEhDev() {
   return !!(E.meta && E.meta.usuario && E.meta.usuario.papel === 'DESENVOLVEDOR');
+}
+
+/** Nome legível dos itens das notas de migração (vêm com o nome interno do campo). */
+function rumiNomeLacuna(campo) {
+  return ({ area: 'Área', setor: 'Setor', categoria: 'Categoria', criticidade: 'Criticidade', unidade: 'Unidade',
+    'phaseHistory.movedBy': 'Quem moveu o card', approvals: 'Aprovações', 'pipe.config': 'Configurações do pipe' })[campo] || campo;
 }
 
 /** Perfis que quem está logado pode dar: só o desenvolvedor concede DESENVOLVEDOR. */
