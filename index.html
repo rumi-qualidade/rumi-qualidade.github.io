@@ -1066,7 +1066,8 @@ function pfCardHtml(c, final, podeEditar) {
   var linhas = String(c.resumo || '').split(' · ').filter(function (s) { return s && s !== c.titulo; }).slice(0, 2);
   var atrasado = c.situacao === 'Atrasado';
   return '<article class="card-desvio' + (final ? ' opacity-60' : '') + '" ' + (podeEditar ? 'draggable="true" ' : '') +
-    'data-pfcodigo="' + esc(c.codigo) + '" onclick="abrirCardPipefy(\'' + esc(c.codigo) + '\')">' +
+    'data-pfcodigo="' + esc(c.codigo) + '" onmouseenter="pfAquecer(\'' + esc(c.codigo) + '\')" onmouseleave="pfAquecer(\'\')" ' +
+    'onclick="abrirCardPipefy(\'' + esc(c.codigo) + '\')">' +
     (etq.length ? '<div class="mb-2 flex flex-wrap gap-1">' + etq.slice(0, 4).map(function (e) {
       return '<span class="pilula bg-slate-100 text-slate-700">' + esc(e) + '</span>'; }).join('') + '</div>' : '') +
     '<h3 class="text-[13px] font-semibold leading-snug ' + (final ? 'text-slate-400' : 'text-slate-800') + '">' + esc(c.titulo || '(sem título)') + '</h3>' +
@@ -2090,7 +2091,7 @@ function restaurarLixeira(id) {
  * apaga a memória, para a próxima leitura vir fresca do servidor.
  */
 var RUMI_LEITURAS = ['api_meta', 'api_quadro', 'api_lista', 'api_kpi', 'api_acoes', 'api_relatorios',
-  'api_pipefyPipes', 'api_pipefyCards', 'api_pipefyCard', 'api_desvio'];
+  'api_pipefyPipes', 'api_pipefyCards', 'api_pipefyCard', 'api_desvio', 'api_notificacoes'];
 var RUMI_ESCRITA = /salvar|mover|criar|comentar|excluir|restaurar|anexar|definir|revogar|trocar|marcar|importar|enviar|verificar|login|cadastro|senha/i;
 var RUMI_FRESCO_MS = 15000;
 var rumiMemoria = {};
@@ -2124,8 +2125,12 @@ function rumiGravar(chave, valor) {
   }
 }
 
+/* Conta as limpezas da memória: uma leitura que saiu ANTES de uma gravação e só
+   chegou depois não pode ser guardada (traria de volta o dado antigo). */
+var rumiEpoca = 0;
+
 function rumiLimparMemoria(soDisco) {
-  if (!soDisco) rumiMemoria = {};
+  if (!soDisco) { rumiMemoria = {}; rumiEpoca++; }
   try {
     var apagar = [];
     for (var i = 0; i < window.localStorage.length; i++) {
@@ -2170,11 +2175,46 @@ function rumiAtualizarTela(nome, args, novo) {
     }
     if (nome === 'api_pipefyPipes') { E.pf.pipes = novo.pipes || []; if ((ehInicio() || ehModoPipe()) && livre) desenhar(); return; }
     if (nome === 'api_meta') { E.meta = novo; if (livre) desenhar(); return; }
+    if (nome === 'api_notificacoes') { E.notificacoes = novo || []; if (livre) desenhar(); return; }
     if (livre && !E.cardAberto && !E.pfCard && typeof carregarAba === 'function') carregarAba();
   } catch (e) { /* a próxima navegação mostra o dado novo */ }
 }
 
 var rumiGravando = {};
+var rumiLendo = {};
+
+/**
+ * O login já volta com o que a tela inicial precisa (cadastros, alertas e a
+ * lista de pipes). Guardando aqui, entrar leva UMA ida ao servidor em vez de
+ * quatro seguidas.
+ */
+function rumiSemear(inicio) {
+  if (!inicio) return;
+  try {
+    var p = rumiPrefixo();
+    if (inicio.meta) rumiGravar(p + JSON.stringify(['api_meta']), inicio.meta);
+    if (inicio.notificacoes) rumiGravar(p + JSON.stringify(['api_notificacoes']), inicio.notificacoes);
+    if (inicio.pipes) rumiGravar(p + JSON.stringify(['api_pipefyPipes']), inicio.pipes);
+  } catch (e) { /* sem semente: a tela busca do jeito normal */ }
+}
+
+/**
+ * Passou o mouse por um card do quadro: o Rumi já começa a buscar os dados dele.
+ * Quando a pessoa clica, o card abre na hora (ou termina de chegar mais cedo).
+ * Só busca depois de 250 ms parado no card e no máximo dois de cada vez.
+ */
+var pfAquecerT = null, pfAquecendo = 0;
+function pfAquecer(codigo) {
+  clearTimeout(pfAquecerT);
+  if (!codigo) return;
+  pfAquecerT = setTimeout(function () {
+    if (pfAquecendo >= 2 || E.pfCard || E.cardAberto) return;
+    if (rumiLer(rumiPrefixo() + JSON.stringify(['api_pipefyCard', String(codigo)]))) return;   // já está na memória
+    pfAquecendo++;
+    var fim = function () { pfAquecendo--; };
+    chamar('api_pipefyCard', String(codigo)).then(fim, fim);
+  }, 250);
+}
 
 chamar = function (nome) {
   var args = Array.prototype.slice.call(arguments);
@@ -2197,7 +2237,18 @@ chamar = function (nome) {
   var chave = rumiPrefixo() + JSON.stringify(args);
   var guardado = rumiLer(chave);
   var buscar = function () {
-    return rumiChamarRede.apply(null, args).then(function (r) { rumiGravar(chave, r); return r; });
+    // a mesma leitura pedida duas vezes ao mesmo tempo (ex.: o mouse passou pelo
+    // card e a pessoa clicou em seguida) vai ao servidor uma vez só
+    if (rumiLendo[chave]) return rumiLendo[chave];
+    var epoca = rumiEpoca;
+    var pedido = rumiChamarRede.apply(null, args).then(function (r) {
+      if (epoca === rumiEpoca) rumiGravar(chave, r);
+      return r;
+    });
+    rumiLendo[chave] = pedido;
+    var soltar = function () { if (rumiLendo[chave] === pedido) delete rumiLendo[chave]; };
+    pedido.then(soltar, soltar);
+    return pedido;
   };
   if (!guardado) return buscar();
   if (Date.now() - guardado.t > RUMI_FRESCO_MS) {
@@ -3789,6 +3840,7 @@ function fazerLogin() {
     .then(function (r) {
       guardarToken(r.token);
       E.aba = 'inicio';
+      if (typeof rumiSemear === 'function') rumiSemear(r.inicio);
       if (r.precisaTrocarSenha) return mostrarTrocaSenha(true);
       iniciar();
     })
