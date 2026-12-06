@@ -233,7 +233,8 @@ var ARGUMENTOS_API = {
   api_excluirDesvio: ['codigo'], api_pipefyExcluirCard: ['codigo'],
   api_lixeira: [], api_restaurarLixeira: ['id'],
   api_anexarArquivo: ['codigo', 'nome', 'tipo', 'base64'], api_baixarArquivo: ['id'], api_excluirAnexo: ['id'],
-  api_modulos: [], api_salvarModulo: ['pipe', 'secao'], api_salvarListaModulos: ['qual', 'emails'], api_criarRumi: ['dados']
+  api_modulos: [], api_salvarModulo: ['pipe', 'secao'], api_salvarListaModulos: ['qual', 'emails'], api_criarRumi: ['dados'],
+  api_renomearSecao: ['secao', 'nome']
 };
 
 function enviarApi(acao, argumentos) {
@@ -782,9 +783,43 @@ var INICIO_SECOES = [
   { id: 'ativos', rotulo: 'Módulos Ativos', secao: 'ATIVO' },
   { id: 'inativos', rotulo: 'Consulta a Inativos', secao: 'INATIVO' },
   { id: 'restritos', rotulo: 'Restritos', secao: 'RESTRITO' },
-  { id: 'indefinidos', rotulo: 'A definir', secao: 'INDEFINIDO' },
+  { id: 'indefinidos', rotulo: 'Outros', secao: 'INDEFINIDO' },
   { id: 'databases', rotulo: 'Databases', secao: '' }
 ];
+
+/** Chave da seção no servidor (ATIVO, INATIVO, RESTRITO, INDEFINIDO, DATABASE). */
+function inicioChave(s) { return s.id === 'databases' ? 'DATABASE' : s.secao; }
+
+/** Nome da seção: o que DESENVOLVEDOR/ADMIN gravaram, ou o padrão. */
+function inicioRotulo(s) {
+  return (E.pf.secoes && E.pf.secoes[inicioChave(s)]) || s.rotulo;
+}
+
+function rotuloDaSecao(chave) {
+  var s = INICIO_SECOES.filter(function (x) { return inicioChave(x) === chave; })[0];
+  return s ? inicioRotulo(s) : chave;
+}
+
+/** DESENVOLVEDOR e ADMIN: troca o nome da seção que está aberta na tela inicial. */
+function inicioRenomearSecao() {
+  var s = INICIO_SECOES.filter(function (x) { return x.id === E.inicio.aba; })[0];
+  if (!s) return;
+  var atual = inicioRotulo(s);
+  var novo = window.prompt('Novo nome para a seção "' + atual + '":\n\n(Só o nome muda. O que a seção faz continua igual.)', atual);
+  if (novo === null) return;
+  novo = String(novo).replace(/\s+/g, ' ').trim();
+  if (!novo || novo === atual) return;
+  ocupado(true);
+  chamar('api_renomearSecao', inicioChave(s), novo)
+    .then(function (r) {
+      ocupado(false);
+      E.pf.secoes = r.rotulos;
+      aviso('Seção renomeada para "' + novo + '".', 'ok');
+      E.pf.pipes = null;
+      return carregarAba();
+    })
+    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+}
 
 function inicioDaAba(p, aba) {
   if (aba === 'databases') return p.tipo === 'database';
@@ -854,7 +889,7 @@ function botaoNovoTopo(u) {
   if (!u.podeEditar || ehInicio()) return '';
   if (ehModoPipe()) {
     var p = pfPipeAtual();
-    if (p && p.somenteLeitura) return '<span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800" title="Este módulo está em Consulta a Inativos">Só leitura</span>';
+    if (p && p.somenteLeitura) return '<span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800" title="Este módulo está em ' + esc(rotuloDaSecao('INATIVO')) + '">Só leitura</span>';
     return p && p.tipo === 'pipe' ? '<button class="botao-primario" onclick="pfNovoCard()">' + icone('mais', 15) + ' Novo card</button>' : '';
   }
   return '<button class="botao-primario" onclick="abrirNovoDesvio()">' + icone('mais', 15) + ' Novo desvio</button>';
@@ -868,6 +903,8 @@ function carregarPipes(recarregar, soLista) {
         E.pf.pipes = r.pipes || [];
         E.pf.base = r.baseAnexos || '';
         E.pf.podeCriar = !!r.podeCriar;
+        E.pf.secoes = r.secoes || null;
+        E.pf.podeRenomear = !!r.podeRenomear;
         if (!E.pf.atual && E.pf.pipes.length) E.pf.atual = E.pf.pipes[0].id;
       })
     : Promise.resolve();
@@ -935,7 +972,7 @@ function telaInicio() {
   };
   var notaSecao = E.inicio.aba === 'inativos' ? 'Módulos antigos, só para consulta: dá para abrir e ler tudo, mas nada pode ser alterado.' :
     E.inicio.aba === 'restritos' ? 'Módulos de acesso restrito: só você e as pessoas autorizadas veem estes.' :
-    E.inicio.aba === 'indefinidos' ? 'Módulos que ainda não foram colocados em uma seção. Só DESENVOLVEDOR e ADMIN veem.' : '';
+    E.inicio.aba === 'indefinidos' ? 'Módulos que não estão em nenhuma das outras seções. Só DESENVOLVEDOR e ADMIN veem.' : '';
   return '<div class="rolagem min-h-0 flex-1 overflow-y-auto bg-white">' +
     '<div class="mx-auto max-w-[1040px] px-6 py-8">' +
       '<div class="flex flex-wrap items-center gap-3">' +
@@ -946,7 +983,9 @@ function telaInicio() {
           'class="w-64 rounded-full border border-paipe-borda bg-white py-1.5 pl-8 pr-3 text-sm outline-none focus:border-paipe-azul" /></div>' +
         (E.pf.podeCriar ? '<button class="botao-primario" onclick="abrirNovoRumi()">' + icone('mais', 15) + ' Criar Rumi</button>' : '') +
       '</div>' +
-      '<div class="mt-8 flex flex-wrap gap-1 border-b border-paipe-borda">' + secoes.map(function (s) { return abaIni(s.id, s.rotulo); }).join('') + '</div>' +
+      '<div class="mt-8 flex flex-wrap items-center gap-1 border-b border-paipe-borda">' + secoes.map(function (s) { return abaIni(s.id, esc(inicioRotulo(s))); }).join('') +
+        (E.pf.podeRenomear ? '<button class="ml-auto inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-paipe-suave hover:bg-slate-100" ' +
+          'title="Trocar o nome da seção que está aberta" onclick="inicioRenomearSecao()">' + icone('lapis', 13) + ' Renomear seção</button>' : '') + '</div>' +
       (notaSecao ? '<p class="mt-4 rounded-md bg-slate-50 px-3 py-2 text-xs text-paipe-suave">' + notaSecao + '</p>' : '') +
       '<div id="inicioBlocos" class="mt-5 grid gap-4" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">' +
         inicioBlocos(lista, tipo) +
@@ -2049,17 +2088,24 @@ function rumiVigiarUso() {
 
 // =========================================== Gerenciar > Rumis (só o desenvolvedor)
 
-var ROTULOS_SECAO = {
-  ATIVO: 'Módulos Ativos',
-  INATIVO: 'Consulta a Inativos (só leitura)',
-  RESTRITO: 'Restrito (só pessoas autorizadas)',
-  INDEFINIDO: 'A definir',
-  EXCLUIDO: 'Fora do sistema (dados guardados)'
-};
+/* Nomes das seções na lista de Gerenciar > Rumis: o nome que está valendo na
+   tela inicial (pode ter sido trocado) mais o que a seção faz. */
+var ROTULOS_SECAO = {};
+function rotulosParaGerenciar() {
+  ROTULOS_SECAO = {
+    ATIVO: rotuloDaSecao('ATIVO'),
+    INATIVO: rotuloDaSecao('INATIVO') + ' (só leitura)',
+    RESTRITO: rotuloDaSecao('RESTRITO') + ' (só pessoas autorizadas)',
+    INDEFINIDO: rotuloDaSecao('INDEFINIDO') + ' (só DESENVOLVEDOR e ADMIN veem)',
+    EXCLUIDO: 'Fora do sistema (dados guardados)'
+  };
+  return ROTULOS_SECAO;
+}
 
 function secaoModulos() {
   var m = E.modulos;
   if (!m) return '<p class="text-sm text-paipe-suave">Carregando…</p>';
+  rotulosParaGerenciar();
   var caixas = function (qual, marcados, filtro) {
     var lista = m.usuarios.filter(filtro || function () { return true; });
     if (!lista.length) return '<p class="text-sm text-paipe-suave">Nenhum usuário disponível.</p>';
@@ -2326,7 +2372,7 @@ function restaurarLixeira(id) {
  */
 var RUMI_LEITURAS = ['api_meta', 'api_quadro', 'api_lista', 'api_kpi', 'api_acoes', 'api_relatorios',
   'api_pipefyPipes', 'api_pipefyCards', 'api_pipefyCard', 'api_desvio', 'api_notificacoes'];
-var RUMI_ESCRITA = /salvar|mover|criar|comentar|excluir|restaurar|anexar|definir|revogar|trocar|marcar|importar|enviar|verificar|login|cadastro|senha/i;
+var RUMI_ESCRITA = /salvar|mover|criar|comentar|excluir|restaurar|renomear|anexar|definir|revogar|trocar|marcar|importar|enviar|verificar|login|cadastro|senha/i;
 var RUMI_FRESCO_MS = 15000;
 var rumiMemoria = {};
 var rumiChamarRede = chamar;
@@ -2407,7 +2453,7 @@ function rumiAtualizarTela(nome, args, novo) {
       if (E.pf.atual === args[1]) { E.pf.cards = novo; if (ehModoPipe() && livre) desenhar(); }
       return;
     }
-    if (nome === 'api_pipefyPipes') { E.pf.pipes = novo.pipes || []; E.pf.podeCriar = !!novo.podeCriar; if ((ehInicio() || ehModoPipe()) && livre) desenhar(); return; }
+    if (nome === 'api_pipefyPipes') { E.pf.pipes = novo.pipes || []; E.pf.podeCriar = !!novo.podeCriar; E.pf.secoes = novo.secoes || E.pf.secoes; E.pf.podeRenomear = !!novo.podeRenomear; if ((ehInicio() || ehModoPipe()) && livre) desenhar(); return; }
     if (nome === 'api_meta') { E.meta = novo; if (livre) desenhar(); return; }
     if (nome === 'api_notificacoes') { E.notificacoes = novo || []; if (livre) desenhar(); return; }
     if (livre && !E.cardAberto && !E.pfCard && typeof carregarAba === 'function') carregarAba();
