@@ -1381,8 +1381,9 @@ function desenharCardPipefy() {
     '</div>';
 
   // ---- direita
-  var dir = '<div class="flex items-center justify-end gap-1 border-b border-paipe-borda px-3 py-3">' +
+  var dir = '<div class="flex flex-wrap items-center justify-end gap-1 border-b border-paipe-borda px-3 py-3">' +
       (c.desvio && typeof abrirCard === 'function' && !E.cardAberto ? '<button class="botao px-2 py-1 text-xs" onclick="pfAbrirDesvio(\'' + esc(c.codigo) + '\')">Abrir em Desvios</button>' : '') +
+      rumiBotaoLink() +
       '<button class="rounded p-1.5 hover:bg-slate-100" title="Fechar (Esc)" onclick="rumiFecharJanela(\'fecharCardPipefy\')">' + icone('fechar', 18) + '</button>' +
     '</div><div class="flex flex-col gap-5 p-4">' +
       (d.podeEditar ? '<div class="flex gap-2">' + (st.editando
@@ -1940,7 +1941,8 @@ function desenharDetalhe() {
   // ---- direita
   var permitidas = {};
   (d.transicoes || []).forEach(function (t) { permitidas[t.para] = !!t.permitida; });
-  var dir = '<div class="flex items-center justify-end gap-1 border-b border-paipe-borda px-3 py-3">' +
+  var dir = '<div class="flex flex-wrap items-center justify-end gap-1 border-b border-paipe-borda px-3 py-3">' +
+      rumiBotaoLink() +
       '<button class="rounded p-1.5 hover:bg-slate-100" title="Fechar (Esc)" onclick="rumiFecharJanela(\'fecharCard\')">' + icone('fechar', 18) + '</button>' +
     '</div><div class="flex flex-col gap-5 p-4">' +
       (podeEditar ? '<div class="flex gap-2">' + (E.editando
@@ -2016,6 +2018,11 @@ function rumiEsc() {
  * Se entrar outra pessoa, nada do anterior é mostrado.
  */
 function rumiReabrirJanela() {
+  rumiRestaurarJanela();
+  rumiLinkAoEntrar();
+}
+
+function rumiRestaurarJanela() {
   var email = (E.meta && E.meta.usuario && E.meta.usuario.email) || '';
   var mesmaPessoa = !!email && window.RUMI_DONO_DA_TELA === email;
   window.RUMI_DONO_DA_TELA = email;
@@ -2031,6 +2038,110 @@ function rumiReabrirJanela() {
   if (!c || c.innerHTML) return;
   if (E.pfCard && E.pfCard.dados) { desenharCardPipefy(); aviso('Você entrou de novo. O card voltou como estava; confira e salve.'); }
   else if (E.cardAberto && E.detalhe) { desenharDetalhe(); aviso('Você entrou de novo. O desvio voltou como estava; confira e salve.'); }
+}
+
+// ================================================== link direto para o card
+/*
+ * Cada card tem o seu endereço. Com o card aberto, a barra do navegador mostra
+ *   .../#card=<código>     card de qualquer Rumi
+ *   .../#desvio=<código>   desvio, na tela de Desvios
+ * e o botão "Copiar link" copia esse endereço. Quem recebe o link entra com a
+ * própria conta e cai direto no card. O link não dá permissão a ninguém: o
+ * acesso ao módulo continua sendo conferido no servidor a cada abertura.
+ */
+ICONES.link = 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7';
+
+/** Link que chegou no endereço e ainda não foi aberto (espera a pessoa entrar). */
+var rumiLinkPendente = rumiLerLink(location.hash);
+
+function rumiLerLink(hash) {
+  var m = /^#?(card|desvio)=([^&]+)/.exec(String(hash || ''));
+  if (!m) return null;
+  var codigo = '';
+  try { codigo = decodeURIComponent(m[2]).trim(); } catch (e) { return null; }
+  if (!codigo || codigo.length > 80) return null;
+  return { tipo: m[1], codigo: codigo };
+}
+
+/** O card que está aberto agora, no formato do link. */
+function rumiLinkDoAberto() {
+  if (E.pfCard && E.pfCard.codigo) return { tipo: 'card', codigo: String(E.pfCard.codigo) };
+  if (E.cardAberto) return { tipo: 'desvio', codigo: String(E.cardAberto) };
+  return null;
+}
+
+function rumiTrechoDoLink(l) { return '#' + l.tipo + '=' + encodeURIComponent(l.codigo); }
+
+function rumiEnderecoDoLink(l) { return location.href.split('#')[0] + rumiTrechoDoLink(l); }
+
+/** Deixa o endereço do navegador igual ao card aberto (ou sem card, se fechou). */
+function rumiLinkSincronizar() {
+  if (!window.RUMI_NA_SESSAO || rumiLinkPendente) return;
+  var l = rumiLinkDoAberto();
+  var quer = l ? rumiTrechoDoLink(l) : '';
+  var tem = location.hash || '';
+  if (tem === quer) return;
+  if (!quer && !rumiLerLink(tem)) return;   // outros endereços (#formulario) não são mexidos
+  try { history.replaceState(null, '', location.href.split('#')[0] + quer); } catch (e) { /* sem endereço próprio: segue */ }
+}
+
+/** Depois de entrar: abre o card do link, se a pessoa chegou por um. */
+function rumiLinkAoEntrar() {
+  var l = rumiLinkPendente;
+  rumiLinkPendente = null;
+  if (!l) { rumiLinkSincronizar(); return; }
+  var aberto = rumiLinkDoAberto();
+  if (aberto && aberto.tipo === l.tipo && aberto.codigo === l.codigo) return;
+  if (aberto) {
+    if (rumiAlteracoesPendentes()) {
+      aviso('Há alterações não salvas no card aberto. Salve ou feche antes de abrir o outro link.', 'erro');
+      rumiLinkSincronizar();
+      return;
+    }
+    E.pfCard = null; E.cardAberto = null; E.detalhe = null; E.editando = false; E.rascunho = {};
+    el('camada').innerHTML = '';
+  }
+  if (l.tipo === 'desvio') abrirCard(l.codigo);
+  else abrirCardPipefy(l.codigo);
+}
+
+function rumiCopiarLink() {
+  var l = rumiLinkDoAberto();
+  if (!l) return;
+  var endereco = rumiEnderecoDoLink(l);
+  var feito = function () { aviso('Link copiado. Quem receber entra com a própria conta e cai direto neste card.', 'ok'); };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(endereco).then(feito, function () { window.prompt('Copie o link do card:', endereco); });
+  } else {
+    window.prompt('Copie o link do card:', endereco);
+  }
+}
+
+function rumiBotaoLink() {
+  return '<button class="botao px-2 py-1 text-xs" title="Copiar o link direto deste card para enviar a alguém" onclick="rumiCopiarLink()">' +
+    icone('link', 13) + ' Copiar link</button>';
+}
+
+// colou outro link na mesma aba: guarda para abrir assim que a tela recarregar
+window.addEventListener('hashchange', function () {
+  var l = rumiLerLink(location.hash);
+  if (l) rumiLinkPendente = l;
+});
+
+// toda vez que um card abre ou fecha, o endereço acompanha
+(function () {
+  var c = document.getElementById('camada');
+  if (!c || typeof MutationObserver !== 'function') return;
+  new MutationObserver(rumiLinkSincronizar).observe(c, { childList: true });
+})();
+
+// quem chegou por um link e ainda não entrou fica sabendo que o card abre depois
+// (a tela de entrada só existe no site; na planilha quem identifica é a conta Google)
+if (typeof mostrarLogin === 'function') {
+  var rumiMostrarLoginBase = mostrarLogin;
+  mostrarLogin = function (mensagem) {
+    rumiMostrarLoginBase(mensagem || (rumiLinkPendente ? 'Entre com a sua conta para abrir o card do link que você recebeu.' : ''));
+  };
 }
 
 /** Redesenha a janela aberta sem tirar as colunas do ponto em que estavam roladas. */
