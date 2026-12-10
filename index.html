@@ -249,6 +249,7 @@ function enviarApi(acao, argumentos) {
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     redirect: 'follow',
     body: JSON.stringify({ acao: acao, token: token,
+      pedido: typeof rumiPedido === 'function' ? rumiPedido(acao, argumentos) : '',
       argumentos: manterConectado() ? Object.assign({}, argumentos || {}, { __manter: true }) : (argumentos || {}) })
   })
     .catch(function () { throw new Error('Sem conexão com o servidor. Confira a sua internet e tente de novo.'); })
@@ -260,6 +261,7 @@ function enviarApi(acao, argumentos) {
       } catch (e) {
         throw new Error('O servidor não respondeu direito agora. Espere alguns segundos e tente de novo.');
       }
+      if (typeof rumiPedidoRespondido === 'function' && !resposta.pedidoEmAndamento) rumiPedidoRespondido(acao, argumentos);
       if (!resposta.ok) {
         if (resposta.sessaoInvalida) {
           guardarToken(null);
@@ -2473,6 +2475,173 @@ function restaurarLixeira(id) {
     .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
 }
 
+// ================================ quadro de Desvios: "Carregar mais" sem repetir
+/*
+ * O servidor leva alguns segundos para devolver os próximos cards de uma coluna.
+ * Antes, um segundo clique nesse meio-tempo (ou o quadro se atualizando sozinho
+ * em segundo plano) trazia os MESMOS cards de novo: a coluna mostrava cards
+ * repetidos e deixava outros de fora. Agora:
+ *  • um pedido por coluna de cada vez (o botão vira "Carregando…");
+ *  • pede a partir do que a coluna tem na hora do clique;
+ *  • card que já está na coluna não entra de novo;
+ *  • se o quadro foi recarregado enquanto a resposta vinha, ela é descartada;
+ *  • se a coluna mudou no servidor, o quadro é buscado de novo em vez de remendado;
+ *  • as colunas ficam no ponto em que estavam roladas.
+ */
+var rumiMaisPedidos = {};
+
+function rumiBotaoMais(c) {
+  var nome = c.fase.nome;
+  if (rumiMaisPedidos[nome]) return '<button class="botao justify-center" disabled>Carregando…</button>';
+  return '<button class="botao justify-center" data-mais="' + esc(nome) + '" onclick="event.stopPropagation(); carregarMais(this.getAttribute(\'data-mais\'))">' +
+    'Carregar mais (' + (c.total - c.cards.length) + ' restantes)</button>';
+}
+
+/** Guarda onde cada coluna do quadro de Desvios está rolada; devolve a função que põe de volta. */
+function rumiRolagemDoQuadro() {
+  var pos = {}, lado = 0;
+  var caixa = function () {
+    var primeira = document.querySelector('[data-coluna]');
+    return primeira && primeira.closest ? primeira.closest('.overflow-x-auto') : null;
+  };
+  Array.prototype.forEach.call(document.querySelectorAll('[data-coluna]'), function (x) { pos[x.getAttribute('data-coluna')] = x.scrollTop; });
+  var antes = caixa();
+  if (antes) lado = antes.scrollLeft;
+  return function () {
+    if (E.aba !== 'kanban') return;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-coluna]'), function (x) {
+      var p = pos[x.getAttribute('data-coluna')];
+      if (p) x.scrollTop = p;
+    });
+    var depois = caixa();
+    if (depois && lado) depois.scrollLeft = lado;
+  };
+}
+
+function rumiRedesenharQuadro() {
+  if (E.aba !== 'kanban') return;
+  var devolver = rumiRolagemDoQuadro();
+  desenhar();
+  devolver();
+}
+
+function carregarMais(fase, deNovo) {
+  var quadro = E.quadro;
+  if (!quadro || rumiMaisPedidos[fase]) return;
+  var coluna = quadro.colunas.filter(function (c) { return c.fase.nome === fase; })[0];
+  if (!coluna || coluna.cards.length >= coluna.total) return;
+  var filtros = filtrosAtivos();
+  var filtrosTexto = JSON.stringify(filtros);
+  rumiMaisPedidos[fase] = true;
+  ocupado(true);
+  rumiRedesenharQuadro();   // o botão passa a mostrar "Carregando…"
+  var soltar = function () { delete rumiMaisPedidos[fase]; ocupado(false); };
+  chamar('api_colunaKanban', fase, filtros, coluna.cards.length, 25)
+    .then(function (r) {
+      soltar();
+      if (E.quadro !== quadro) {
+        // o quadro foi recarregado enquanto a resposta vinha: ela era para a lista antiga.
+        // Se a pessoa continua no mesmo quadro, pede de novo (uma vez) para a lista nova.
+        if (!deNovo && E.aba === 'kanban' && JSON.stringify(filtrosAtivos()) === filtrosTexto) return carregarMais(fase, true);
+        rumiRedesenharQuadro();
+        return;
+      }
+      var tem = {};
+      coluna.cards.forEach(function (c) { tem[String(c.codigo)] = true; });
+      var vieram = (r && r.cards) || [];
+      var novos = vieram.filter(function (c) {
+        var k = String(c.codigo);
+        if (tem[k]) return false;
+        tem[k] = true;
+        return true;
+      });
+      var total = r && typeof r.total === 'number' ? r.total : null;
+      var mudou = novos.length < vieram.length ||                    // veio card que já estava na coluna
+        (total !== null && total !== coluna.total) ||                 // a coluna ganhou ou perdeu card
+        (!vieram.length && coluna.cards.length < coluna.total);       // a coluna dizia ter mais, e não tem
+      if (mudou) {
+        // a coluna mudou no servidor desde que o quadro foi aberto (alguém criou, moveu
+        // ou excluiu um card): busca o quadro de novo, para não repetir nem pular card
+        rumiLimparMemoria();
+        aviso('O quadro mudou enquanto você olhava. Atualizei a tela; clique em "Carregar mais" de novo se precisar.');
+        if (E.aba === 'kanban') carregarAba();
+        return;
+      }
+      coluna.cards = coluna.cards.concat(novos);
+      rumiRedesenharQuadro();
+    })
+    .catch(function (e) { soltar(); aviso(e.message, 'erro'); rumiRedesenharQuadro(); });
+}
+
+// ============================ o mesmo envio repetido não grava duas vezes
+/*
+ * Cada envio que CRIA algo (desvio, ação, comentário, card, anexo, Rumi) leva um
+ * número de pedido. Se a resposta não chega (a internet caiu, o servidor demorou)
+ * e a pessoa manda de novo a MESMA coisa, o envio vai com o mesmo número: o
+ * servidor reconhece e devolve o que já tinha gravado, em vez de gravar de novo.
+ * Quando chega uma resposta (certa ou com erro), o número é esquecido: o próximo
+ * envio igual é um pedido novo de verdade. A exceção é a resposta "o envio
+ * anterior ainda está sendo gravado": aí o número fica, porque continua sendo
+ * o mesmo envio.
+ */
+var RUMI_ACOES_COM_PEDIDO = /^(criarDesvio|salvarAcao|comentar|pipefyComentar|pipefyCriarCard|anexarArquivo|criarRumi|enviarFormularioPublico)$/;
+var RUMI_PEDIDO_VALE_MS = 5 * 60 * 1000;
+var rumiPedidos = {};
+
+var rumiChaveMemo = { acao: null, argumentos: null, chave: '' };
+
+/**
+ * "Impressão digital" do envio: a ação e TUDO o que está sendo enviado (para um
+ * arquivo, o conteúdo inteiro). Só um envio idêntico reaproveita o número de
+ * pedido; qualquer diferença, por menor que seja, é um envio novo.
+ */
+function rumiChavePedido(acao, argumentos) {
+  // a mesma chamada pergunta duas vezes (ao enviar e ao receber): não refaz a conta
+  if (argumentos && rumiChaveMemo.argumentos === argumentos && rumiChaveMemo.acao === acao) return rumiChaveMemo.chave;
+  var corpo = JSON.stringify(argumentos || {});
+  var h1 = 5381, h2 = 0x811c9dc5;
+  for (var i = 0; i < corpo.length; i++) {
+    var c = corpo.charCodeAt(i);
+    h1 = ((h1 << 5) + h1 + c) | 0;        // djb2
+    h2 = Math.imul(h2 ^ c, 16777619);      // FNV-1a
+  }
+  var chave = 'rumi.pedido.' + acao + '.' + corpo.length + '.' + (h1 >>> 0).toString(36) + '.' + (h2 >>> 0).toString(36);
+  rumiChaveMemo = { acao: acao, argumentos: argumentos || null, chave: chave };
+  return chave;
+}
+
+function rumiPedido(acao, argumentos) {
+  if (!RUMI_ACOES_COM_PEDIDO.test(acao)) return '';
+  var chave = rumiChavePedido(acao, argumentos);
+  var g = rumiPedidos[chave];
+  if (!g) {
+    try { g = JSON.parse(window.sessionStorage.getItem(chave) || 'null'); } catch (e) { g = null; }
+  }
+  if (g && g.id && Date.now() - g.t < RUMI_PEDIDO_VALE_MS) return g.id;
+  var id = '';
+  try {
+    var b = new Uint8Array(16);
+    window.crypto.getRandomValues(b);
+    id = Array.prototype.map.call(b, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+  } catch (e) {
+    id = (Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2) + '0000000000000000').slice(0, 32);
+  }
+  g = { id: id, t: Date.now() };
+  rumiPedidos[chave] = g;
+  try { window.sessionStorage.setItem(chave, JSON.stringify(g)); } catch (e) { /* fica só na página */ }
+  return id;
+}
+
+/** O servidor respondeu a este envio (com sucesso ou com erro): o número dele não vale mais. */
+function rumiPedidoRespondido(acao, argumentos) {
+  if (!RUMI_ACOES_COM_PEDIDO.test(acao)) return;
+  var chave = rumiChavePedido(acao, argumentos);
+  delete rumiPedidos[chave];
+  try { window.sessionStorage.removeItem(chave); } catch (e) { /* nada a apagar */ }
+  // não fica segurando o que foi enviado (um arquivo pode ter vários MB)
+  if (rumiChaveMemo.argumentos === argumentos) rumiChaveMemo = { acao: null, argumentos: null, chave: '' };
+}
+
 // ======================================= memória no navegador (velocidade)
 /*
  * As telas de consulta (quadro, lista, painéis, pipes, cards) ficam guardadas
@@ -2567,7 +2736,12 @@ function rumiAtualizarTela(nome, args, novo) {
     if (nome === 'api_pipefyPipes') { E.pf.pipes = novo.pipes || []; E.pf.podeCriar = !!novo.podeCriar; E.pf.secoes = novo.secoes || E.pf.secoes; E.pf.podeRenomear = !!novo.podeRenomear; if ((ehInicio() || ehModoPipe()) && livre) desenhar(); return; }
     if (nome === 'api_meta') { E.meta = novo; if (livre) desenhar(); return; }
     if (nome === 'api_notificacoes') { E.notificacoes = novo || []; if (livre) desenhar(); return; }
-    if (livre && !E.cardAberto && !E.pfCard && typeof carregarAba === 'function') carregarAba();
+    if (livre && !E.cardAberto && !E.pfCard && typeof carregarAba === 'function') {
+      // quadro de Desvios: a atualização em segundo plano não tira as colunas do lugar
+      var devolver = E.aba === 'kanban' ? rumiRolagemDoQuadro() : null;
+      var recarga = carregarAba();
+      if (devolver && recarga && recarga.then) recarga.then(devolver);
+    }
   } catch (e) { /* a próxima navegação mostra o dado novo */ }
 }
 
@@ -2780,7 +2954,7 @@ function telaKanban() {
             '<p class="px-2 py-6 text-center text-xs text-paipe-suave">' +
             (c.fase.ordem === 1 ? 'Aqui chegam os cards criados para este Rumi.' : 'Nenhum card nesta fase com os filtros atuais.') + '</p>') +
           (c.cards.length < c.total ?
-            '<button class="botao justify-center" onclick="carregarMais(\'' + esc(c.fase.nome) + '\', ' + c.cards.length + ')">Carregar mais (' + (c.total - c.cards.length) + ' restantes)</button>' : '') +
+            rumiBotaoMais(c) : '') +
         '</div>' +
       '</section>';
     }).join('') +
@@ -2832,19 +3006,6 @@ function linhaCard(ico, rotulo, valor) {
     '</div></div>';
 }
 
-function carregarMais(fase, jaCarregados) {
-  event.stopPropagation();
-  ocupado(true);
-  chamar('api_colunaKanban', fase, filtrosAtivos(), jaCarregados, 25)
-    .then(function (r) {
-      E.quadro.colunas.forEach(function (c) {
-        if (c.fase.nome === fase) c.cards = c.cards.concat(r.cards);
-      });
-      ocupado(false);
-      desenhar();
-    })
-    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
-}
 
 /** Arrastar e soltar entre colunas, respeitando as transições do fluxo. */
 function ligarArrastar() {
