@@ -942,7 +942,7 @@ function pfFiltrados() {
     if (E.pf.situacao && c.situacao !== E.pf.situacao) return false;
     if (resp && pfNorm(c.responsaveis).indexOf(resp) < 0) return false;
     if (q) {
-      var alvo = pfNorm(c.codigo + ' ' + c.titulo + ' ' + c.resumo + ' ' + c.responsaveis + ' ' + c.etiquetas + ' ' + c.criadoPor);
+      var alvo = pfNorm(c.codigo + ' ' + c.titulo + ' ' + c.resumo + ' ' + c.responsaveis + ' ' + c.etiquetas + ' ' + c.criadoPor + ' ' + pfUnidade(c));
       return q.split(/\s+/).every(function (t) { return alvo.indexOf(t) >= 0; });
     }
     return true;
@@ -1139,16 +1139,60 @@ function pfAvatares(nomes, tamanho) {
   }).join('') + (lista.length > 3 ? '<span class="grid place-items-center rounded-full bg-slate-200 text-[10px] font-bold text-slate-700 ring-2 ring-white" style="width:' + tamanho + 'px;height:' + tamanho + 'px">+' + (lista.length - 3) + '</span>' : '') + '</span>';
 }
 
+// ------------------------------------------------- etiqueta de Unidade (site)
+/*
+ * O servidor anota em cada card a unidade (site) a que ele se refere, tirada do
+ * campo de Unidade do próprio card (c.totais.unidade). Aqui ela vira uma
+ * etiqueta colorida no topo do card, para saber de qual site é só de bater o
+ * olho. A mesma unidade tem sempre a mesma cor, mesmo quando cada Rumi a
+ * escreve de um jeito ("MT", "Barra do Garças / MT", "Mato Grosso (MT)").
+ */
+ICONES.local = 'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0ZM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z';
+
+var PF_CORES_UNIDADE = {
+  mt: ['#d1fae5', '#047857'],      // Barra do Garças / MT: verde
+  mg: ['#dbeafe', '#1d4ed8'],      // Sete Lagoas / MG: azul
+  sl: ['#cffafe', '#0e7490'],      // Santa Luzia / MG: azul-petróleo
+  ambos: ['#ede9fe', '#6d28d9'],   // as duas unidades: roxo
+  outro: ['#e2e8f0', '#334155']    // qualquer outra (parceiro, escritório...): cinza
+};
+
+function pfUnidade(c) {
+  return String((c && c.totais && c.totais.unidade) || '').trim();
+}
+
+function pfCorUnidade(u) {
+  var n = ' ' + pfNorm(u).replace(/[^a-z0-9]+/g, ' ') + ' ';
+  var mt = / mt | mato grosso | barra do garca/.test(n);
+  var sl = / santa luzia /.test(n);
+  var mg = sl || / mg | minas gerais | sete lagoas /.test(n);
+  if (/ ambos | ambas /.test(n) || (mt && mg)) return PF_CORES_UNIDADE.ambos;
+  if (mt) return PF_CORES_UNIDADE.mt;
+  if (sl) return PF_CORES_UNIDADE.sl;
+  if (mg) return PF_CORES_UNIDADE.mg;
+  return PF_CORES_UNIDADE.outro;
+}
+
+function pfEtiquetaUnidade(c) {
+  var u = pfUnidade(c);
+  if (!u) return '';
+  var cor = pfCorUnidade(u);
+  return '<span class="pilula max-w-full gap-1" data-pfunidade="' + esc(u) + '" title="Unidade: ' + esc(u) + '" ' +
+    'style="background:' + cor[0] + ';color:' + cor[1] + '">' + icone('local', 11, 'shrink-0') +
+    '<span class="truncate">' + esc(u) + '</span></span>';
+}
+
 /** Card do quadro, no formato do Pipefy. */
 function pfCardHtml(c, final, podeEditar) {
   var t = c.totais || {};
+  var un = pfEtiquetaUnidade(c);
   var etq = String(c.etiquetas || '').split('|').map(function (s) { return s.trim(); }).filter(String);
   var linhas = String(c.resumo || '').split(' · ').filter(function (s) { return s && s !== c.titulo; }).slice(0, 2);
   var atrasado = c.situacao === 'Atrasado';
   return '<article class="card-desvio' + (final ? ' opacity-60' : '') + '" ' + (podeEditar ? 'draggable="true" ' : '') +
     'data-pfcodigo="' + esc(c.codigo) + '" onmouseenter="pfAquecer(\'' + esc(c.codigo) + '\')" onmouseleave="pfAquecer(\'\')" ' +
     'onclick="abrirCardPipefy(\'' + esc(c.codigo) + '\')">' +
-    (etq.length ? '<div class="mb-2 flex flex-wrap gap-1">' + etq.slice(0, 4).map(function (e) {
+    (un || etq.length ? '<div class="mb-2 flex flex-wrap gap-1">' + un + etq.slice(0, 4).map(function (e) {
       return '<span class="pilula bg-slate-100 text-slate-700">' + esc(e) + '</span>'; }).join('') + '</div>' : '') +
     '<h3 class="text-[13px] font-semibold leading-snug ' + (final ? 'text-slate-400' : 'text-slate-800') + '">' + esc(c.titulo || '(sem título)') + '</h3>' +
     (atrasado ? '<span class="mt-2 inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800">' + icone('alerta', 11) + ' Atrasado</span>' : '') +
@@ -1218,13 +1262,16 @@ function pfTabela(lista, p) {
   if (E.pf.pagina > paginas) E.pf.pagina = paginas;
   var ini = (E.pf.pagina - 1) * PF_POR_PAGINA;
   var linhas = lista.slice().sort(function (a, b) { return (b.criadoEm || '').localeCompare(a.criadoEm || ''); }).slice(ini, ini + PF_POR_PAGINA);
+  // a coluna Unidade só aparece no Rumi que tem campo de Unidade (olha todos os cards, não só os filtrados)
+  var temUnidade = (E.pf.cards || []).some(function (c) { return !!pfUnidade(c); });
   return '<div class="p-5"><div class="painel overflow-hidden"><table class="tabela"><thead><tr>' +
-    '<th>Código</th><th>Título</th>' + (p.tipo === 'pipe' ? '<th>Fase</th>' : '') + '<th>Situação</th><th>Responsáveis</th><th>Criado em</th>' +
+    '<th>Código</th><th>Título</th>' + (temUnidade ? '<th>Unidade</th>' : '') + (p.tipo === 'pipe' ? '<th>Fase</th>' : '') + '<th>Situação</th><th>Responsáveis</th><th>Criado em</th>' +
     (p.tipo === 'pipe' ? '<th>Vencimento</th><th>Finalizado em</th>' : '') + '<th class="text-right">Anexos</th></tr></thead><tbody>' +
     linhas.map(function (c) {
       return '<tr class="cursor-pointer" onclick="abrirCardPipefy(\'' + esc(c.codigo) + '\')">' +
         '<td class="whitespace-nowrap font-mono text-xs">' + esc(c.codigo) + '</td>' +
         '<td class="font-medium">' + esc(c.titulo || '(sem título)') + '</td>' +
+        (temUnidade ? '<td class="whitespace-nowrap">' + pfEtiquetaUnidade(c) + '</td>' : '') +
         (p.tipo === 'pipe' ? '<td class="whitespace-nowrap"><span class="rounded px-1.5 py-0.5 text-xs font-semibold" style="background:' + esc(corClara(pfCorFase(p, c.fase))) + ';color:' + esc(pfCorFase(p, c.fase)) + '">' + esc(c.fase) + '</span></td>' : '') +
         '<td>' + pfSelo(c.situacao) + '</td>' +
         '<td>' + (c.responsaveis ? pfAvatares(c.responsaveis, 22) + ' <span class="text-xs">' + esc(c.responsaveis) + '</span>' : '') + '</td>' +
@@ -1421,7 +1468,12 @@ function pfSalvar() {
   if (!Object.keys(st.rascunho).length) { pfEditar(false); return; }
   ocupado(true);
   chamar('api_pipefySalvarCampos', st.dados.card.codigo, st.rascunho)
-    .then(function () { ocupado(false); aviso('Alterações salvas.'); abrirCardPipefy(st.dados.card.codigo); })
+    .then(function () {
+      ocupado(false);
+      aviso('Alterações salvas.');
+      E.pf.cardsDe = null; // força recarregar o quadro ao fechar: título e etiqueta de Unidade podem ter mudado
+      abrirCardPipefy(st.dados.card.codigo);
+    })
     .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
 }
 
