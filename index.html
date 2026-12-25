@@ -1494,7 +1494,11 @@ function pfValorHtml(f) {
   if (f.tipo === 'attachment') {
     if (!f.arquivos.length) return '<span class="text-paipe-suave">' + esc(f.valor) + '</span>';
     return f.arquivos.map(function (a) {
-      return a.url ? '<a class="mr-2 inline-flex items-center gap-1 text-paipe-azul hover:underline" target="_blank" rel="noopener" href="' + esc(a.url) + '">' + icone('anexo', 12) + ' ' + esc(a.nome) + '</a>'
+      var ver = rumiUrlVer(a.url);
+      return a.url ? '<a class="' + (ver ? 'mr-1' : 'mr-2') + ' inline-flex items-center gap-1 text-paipe-azul hover:underline" target="_blank" rel="noopener"' +
+            (ver ? ' title="Ver na tela"' : '') + ' href="' + esc(ver || a.url) + '">' + icone('anexo', 12) + ' ' + esc(a.nome) + '</a>' +
+          (ver ? '<a class="mr-3 inline-flex items-center text-paipe-suave hover:text-paipe-azul" target="_blank" rel="noopener" title="Baixar ' + esc(a.nome) +
+            '" href="' + esc(a.url) + '">' + icone('baixar', 12) + '</a>' : '')
         : '<span class="mr-2 inline-flex items-center gap-1">' + icone('anexo', 12) + ' ' + esc(a.nome) + '</span>';
     }).join('');
   }
@@ -1672,7 +1676,10 @@ function pfAbaEmails(emails, base, endereco) {
           '<div class="mt-2 flex flex-wrap gap-2">' +
             (m.urlHtml ? '<a class="botao px-2 py-1" target="_blank" rel="noopener" href="' + esc(m.urlHtml) + '">Ver e-mail original</a>' : '') +
             m.anexos.map(function (a) {
-              return a.url ? '<a class="botao px-2 py-1" target="_blank" rel="noopener" href="' + esc(a.url) + '">' + icone('anexo', 12) + ' ' + esc(a.nome) + '</a>'
+              var ver = rumiUrlVer(a.url);
+              return a.url ? '<a class="botao px-2 py-1" target="_blank" rel="noopener"' + (ver ? ' title="Ver na tela"' : '') + ' href="' + esc(ver || a.url) + '">' +
+                    icone('anexo', 12) + ' ' + esc(a.nome) + '</a>' +
+                  (ver ? '<a class="botao px-2 py-1" target="_blank" rel="noopener" title="Baixar ' + esc(a.nome) + '" href="' + esc(a.url) + '">' + icone('baixar', 12) + '</a>' : '')
                 : '<span class="botao px-2 py-1">' + icone('anexo', 12) + ' ' + esc(a.nome) + '</span>';
             }).join('') +
           '</div></div></details>';
@@ -1705,13 +1712,17 @@ function pfAbaAnexos(anexos, base, pasta, opc) {
     Object.keys(grupos).map(function (g) {
       return '<p class="mb-1 mt-3 text-xs font-semibold uppercase tracking-wide text-paipe-suave">' + esc(g) + '</p><ul class="space-y-1.5">' +
         grupos[g].map(function (a) {
-          return '<li class="flex items-center gap-2 rounded-md bg-slate-50 px-3 py-2 text-sm">' + icone('anexo', 14) +
-            '<span class="min-w-0 flex-1"><span class="block truncate" title="' + esc(a.nome) + '">' + esc(a.nome) + '</span>' +
+          return '<li class="flex flex-wrap items-center gap-2 rounded-md bg-slate-50 px-3 py-2 text-sm">' + icone('anexo', 14) +
+            '<span class="min-w-[9rem] flex-1"><span class="block truncate" title="' + esc(a.nome) + '">' + esc(a.nome) + '</span>' +
               (a.noRumi ? '<span class="block truncate text-[11px] text-paipe-suave">' + esc(a.origem) + (a.criadoEm ? ' · ' + dataHora(a.criadoEm) : '') + '</span>' : '') + '</span>' +
             '<span class="text-xs tabular-nums text-paipe-suave">' + pfTamanho(a.tamanho) + '</span>' +
-            (a.noRumi ? '<button class="botao px-2 py-1" onclick="pfBaixarArquivo(\'' + esc(a.id) + '\')">' + icone('baixar', 13) + ' baixar</button>' +
+            (a.noRumi ? (rumiTipoVer(a.nome) ? '<button class="botao px-2 py-1" onclick="pfVerArquivo(\'' + esc(a.id) + '\')">' + icone('olho', 13) + ' visualizar</button>' : '') +
+                '<button class="botao px-2 py-1" onclick="pfBaixarArquivo(\'' + esc(a.id) + '\')">' + icone('baixar', 13) + ' baixar</button>' +
                 (opc.podeEditar ? '<button class="rounded p-1 text-red-600 hover:bg-red-50" title="Excluir este anexo" onclick="pfExcluirAnexo(\'' + esc(a.id) + '\')">' + icone('lixeira', 14) + '</button>' : '')
-              : (a.url ? '<a class="botao px-2 py-1" target="_blank" rel="noopener" href="' + esc(a.url) + '">abrir</a>' : '')) + '</li>';
+              : (a.url ? (rumiUrlVer(a.url)
+                  ? '<a class="botao px-2 py-1" target="_blank" rel="noopener" href="' + esc(rumiUrlVer(a.url)) + '">' + icone('olho', 13) + ' visualizar</a>' +
+                    '<a class="botao px-2 py-1" target="_blank" rel="noopener" href="' + esc(a.url) + '">' + icone('baixar', 13) + ' baixar</a>'
+                  : '<a class="botao px-2 py-1" target="_blank" rel="noopener" href="' + esc(a.url) + '">abrir</a>') : '')) + '</li>';
         }).join('') + '</ul>';
     }).join('') + '</section>';
 }
@@ -1796,14 +1807,79 @@ function pfAnexar(entrada, codigo) {
   proximo();
 }
 
+// ================================================ ver o anexo na tela, sem baixar
+ICONES.olho = 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12ZM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z';
+
+/**
+ * Endereço que mostra na tela um arquivo guardado no OneDrive/SharePoint.
+ * O endereço direto do arquivo faz o navegador baixar; este abre o visualizador
+ * do próprio OneDrive (que também tem o botão de baixar). Devolve '' quando o
+ * arquivo não está no OneDrive/SharePoint — aí vale o endereço como está.
+ */
+function rumiUrlVer(url) {
+  var m = String(url || '').match(/^(https:\/\/[^\/?#]+\.sharepoint\.com)(\/[^?#]+)$/i);
+  if (!m) return '';
+  var caminho;
+  try { caminho = decodeURIComponent(m[2]); } catch (e) { return ''; }
+  var pessoal = caminho.match(/^(\/personal\/[^\/]+)\/.+\/[^\/]+$/);
+  if (!pessoal) return m[1] + m[2] + '?web=1';
+  return m[1] + encodeURI(pessoal[1]) + '/_layouts/15/onedrive.aspx?id=' + encodeURIComponent(caminho) +
+    '&parent=' + encodeURIComponent(caminho.slice(0, caminho.lastIndexOf('/')));
+}
+
+/* Arquivos anexados no Rumi que o navegador sabe mostrar. O tipo vem daqui, pelo
+   final do nome, e não do que o servidor informa: página (html) e desenho com
+   código (svg) ficam de fora de propósito, porque abririam com acesso ao Rumi. */
+var RUMI_TIPOS_VER = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif',
+  webp: 'image/webp', bmp: 'image/bmp', txt: 'text/plain' };
+
+function rumiTipoVer(nome) {
+  var m = String(nome || '').toLowerCase().match(/\.([a-z0-9]+)$/);
+  return m && Object.prototype.hasOwnProperty.call(RUMI_TIPOS_VER, m[1]) ? RUMI_TIPOS_VER[m[1]] : '';
+}
+
+function rumiBytes(base64) {
+  var bin = atob(base64), n = bin.length, bytes = new Uint8Array(n);
+  for (var i = 0; i < n; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+/** Abre numa aba nova um arquivo anexado no Rumi (PDF, imagem ou texto). */
+function pfVerArquivo(id) {
+  // a aba é aberta já no clique; se esperasse o arquivo chegar, o navegador bloquearia
+  var aba = window.open('', '_blank');
+  if (aba) {
+    try {
+      aba.opener = null;
+      aba.document.title = 'Rumi';
+      aba.document.body.innerHTML = '<p style="font-family:sans-serif;padding:24px;color:#475569">Abrindo o arquivo…</p>';
+    } catch (e) { /* a aba continua em branco até o arquivo chegar */ }
+  }
+  var fechar = function () { try { if (aba && !aba.closed) aba.close(); } catch (e) { /* já fechada */ } };
+  ocupado(true);
+  chamar('api_baixarArquivo', id)
+    .then(function (r) {
+      ocupado(false);
+      var tipo = rumiTipoVer(r.nome);
+      if (!tipo) { fechar(); aviso('Este tipo de arquivo não abre na tela. Use o botão baixar.', 'erro'); return; }
+      var url = URL.createObjectURL(new Blob([rumiBytes(r.base64)], { type: tipo }));
+      if (!aba || aba.closed) {
+        URL.revokeObjectURL(url);
+        aviso('O navegador não deixou abrir a aba nova. Libere os pop-ups para o Rumi ou use o botão baixar.', 'erro');
+        return;
+      }
+      aba.location.replace(url);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 30 * 60000);
+    })
+    .catch(function (e) { ocupado(false); fechar(); aviso(e.message, 'erro'); });
+}
+
 function pfBaixarArquivo(id) {
   ocupado(true);
   chamar('api_baixarArquivo', id)
     .then(function (r) {
       ocupado(false);
-      var bin = atob(r.base64), n = bin.length, bytes = new Uint8Array(n);
-      for (var i = 0; i < n; i++) bytes[i] = bin.charCodeAt(i);
-      var url = URL.createObjectURL(new Blob([bytes], { type: r.tipo || 'application/octet-stream' }));
+      var url = URL.createObjectURL(new Blob([rumiBytes(r.base64)], { type: r.tipo || 'application/octet-stream' }));
       var link = document.createElement('a');
       link.href = url; link.download = r.nome || 'arquivo';
       document.body.appendChild(link); link.click(); link.remove();
