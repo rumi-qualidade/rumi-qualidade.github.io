@@ -101,6 +101,9 @@
   /* card: nome de campo e valor compridos quebram em vez de vazar */
   #camada dl.grid > div { min-width: 0; }
   #camada dl.grid dd, #camada .rotulo { overflow-wrap: anywhere; }
+  /* palavra comprida (link colado, nome de arquivo) quebra em vez de empurrar a tela */
+  #camada .cel-janela :is(h2, p, .whitespace-pre-line, a.botao, span.botao), #raiz .cel-alerta p { min-width: 0; overflow-wrap: anywhere; }
+  #camada .botao svg { flex-shrink: 0; }
 
   /* anexo: até três linhas do nome */
   #camada .cel-nome-anexo { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
@@ -290,6 +293,7 @@ function tokenAtual() {
 }
 
 function guardarToken(t) {
+  rumiEsquecerEntrada();
   try {
     if (t) {
       localStorage.setItem(CHAVE_TOKEN, t);
@@ -355,7 +359,11 @@ function enviarApi(acao, argumentos) {
   }
   var token = tokenAtual();
   if (token) marcarAtividade();
+  // internet que trava sem cair: depois do limite o pedido é cortado e a pessoa pode tentar de novo
+  var corte = new AbortController(), demorou = false;
+  var relogio = setTimeout(function () { demorou = true; corte.abort(); }, rumiLimiteDeEspera(acao));
   return fetch(endereco, {
+    signal: corte.signal,
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     redirect: 'follow',
@@ -363,22 +371,28 @@ function enviarApi(acao, argumentos) {
       pedido: typeof rumiPedido === 'function' ? rumiPedido(acao, argumentos) : '',
       argumentos: manterConectado() ? Object.assign({}, argumentos || {}, { __manter: true }) : (argumentos || {}) })
   })
-    .catch(function () { throw new Error('Sem conexão com o servidor. Confira a sua internet e tente de novo.'); })
     .then(function (r) { return r.text(); })
+    .then(function (texto) { clearTimeout(relogio); return texto; }, function () {
+      clearTimeout(relogio);
+      throw rumiSemResposta(demorou ? 'O servidor não respondeu. Confira a internet e tente de novo.'
+        : 'Sem conexão com o servidor. Confira a sua internet e tente de novo.');
+    })
     .then(function (texto) {
       var resposta;
       try {
         resposta = JSON.parse(texto);
       } catch (e) {
-        throw new Error('O servidor não respondeu direito agora. Espere alguns segundos e tente de novo.');
+        throw rumiSemResposta('O servidor não respondeu direito agora. Espere alguns segundos e tente de novo.');
       }
       if (typeof rumiPedidoRespondido === 'function' && !resposta.pedidoEmAndamento) rumiPedidoRespondido(acao, argumentos);
       if (!resposta.ok) {
+        // a entrada mostra o motivo que o servidor mandou (bloqueado, encerrada, removido)
+        if (resposta.sessaoInvalida && (!resposta.erro || /expirad/i.test(resposta.erro))) resposta.erro = 'Sua sessão expirou. Entre de novo.';
         var tokenAgora = tokenAtual();
         // resposta atrasada de uma sessão antiga não derruba quem acabou de entrar
         if (resposta.sessaoInvalida && !(tokenAgora && tokenAgora !== token) && !document.getElementById('loginBotao')) {
           guardarToken(null);
-          if (typeof mostrarLogin === 'function') mostrarLogin('Sua sessão expirou. Entre de novo.');
+          if (typeof mostrarLogin === 'function') mostrarLogin(resposta.erro);
         }
         if (resposta.precisaTrocarSenha && typeof mostrarTrocaSenha === 'function' && !document.getElementById('tsBotao')) {
           mostrarTrocaSenha(true);
@@ -516,6 +530,8 @@ function corClara(hex) {
 }
 
 function aviso(texto, tipo) {
+  var naEntrada = el('loginAviso');
+  if (naEntrada && naEntrada.textContent === texto) return;
   var caixa = el('avisos');
   var div = document.createElement('div');
   div.className = 'rounded-md px-4 py-2.5 text-sm shadow-cardHover ' +
@@ -1098,7 +1114,16 @@ function pfBuscar(v) {
   E.pf.pagina = 1;
   E.pf.porFase = {};
   clearTimeout(pfBuscar._t);
-  pfBuscar._t = setTimeout(pfAtualizarResultados, 200);
+  pfBuscar._t = setTimeout(function () { pfAtualizarResultados(); if (v.trim()) pfIrAoAchado(); }, 200);
+}
+
+/** O card achado pode estar numa fase fora da tela (no celular cabe uma só): leva o quadro até ele. */
+function pfIrAoAchado() {
+  var card = document.querySelector('#pfResultados [data-pfcodigo]'), fase = card && card.closest('[data-pffase]');
+  var quadro = el('pfResultados');
+  if (!fase) return;
+  var f = fase.getBoundingClientRect(), q = quadro.getBoundingClientRect();
+  if (f.left < q.left || f.right > q.right) quadro.scrollLeft += f.left - q.left - 16;
 }
 
 function pfResultados() {
@@ -1308,7 +1333,7 @@ function pfMoverCard(cod, destino) {
       rumiAvisarMovido(destino, r);
       rumiComRolagem(pfAtualizarResultados);
     })
-    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+    .catch(rumiErroNoQuadro);
 }
 
 function pfTabela(lista, p) {
@@ -1350,12 +1375,16 @@ function pfPagina(d) {
 function pfNovoCard() {
   if (window.event) window.event.stopPropagation();
   var p = pfPipeAtual();
-  var titulo = window.prompt('Título do novo card em "' + p.nome + '":');
+  // o título fica guardado até o card ser criado: se falhar, a caixa volta com ele
+  var titulos = E.pf.titulos || (E.pf.titulos = {});
+  var titulo = window.prompt('Título do novo card em "' + p.nome + '":', titulos[p.id] || '');
   if (!titulo || !titulo.trim()) return;
+  titulos[p.id] = titulo.trim();
   ocupado(true);
   chamar('api_pipefyCriarCard', p.id, titulo.trim())
     .then(function (r) {
       ocupado(false);
+      delete titulos[p.id];
       if (rumiJanelaAberta()) {
         aviso('Card "' + titulo.trim() + '" criado. Ele está na primeira fase do quadro.', 'ok');
         E.pf.cardsDe = null;
@@ -1365,7 +1394,7 @@ function pfNovoCard() {
       // o card novo já abre pronto para preencher os campos
       return carregarPipes().then(function () { desenhar(); if (!rumiJanelaAberta()) abrirCardPipefy(r.codigo, true); });
     })
-    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+    .catch(rumiErroNoQuadro);
 }
 
 // ------------------------------------------- janela do card (três colunas)
@@ -1430,7 +1459,7 @@ function rumiBotoesMover(fases, atual, acao, permitidas) {
     var frente = f.ordem > ordemAtual;
     var ok = !permitidas || permitidas[f.nome];
     var cor = f.cor || '#64748b';
-    var clique = ok ? ' onclick="' + acao + '(' + rumiArg(f.nome) + ')"' : ' disabled title="Seu perfil não pode executar esta transição"';
+    var clique = ok ? ' data-mover' + (rumiMoverPreso() ? ' disabled' : '') + ' onclick="' + acao + '(' + rumiArg(f.nome) + ')"' : ' disabled title="Seu perfil não pode executar esta transição"';
     return frente
       ? '<button class="flex items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-[13px] font-semibold transition hover:brightness-95 disabled:opacity-50" ' +
           'style="background:' + esc(corClara(cor)) + ';color:' + esc(corLetra(cor)) + '"' + clique + '><span>' + esc(f.nome) + '</span>' + icone('seta', 14) + '</button>'
@@ -1455,6 +1484,8 @@ function abrirCardPipefy(codigo, editar, aoFalhar) {
     })
     .catch(function (e) {
       aviso(e.message, 'erro');
+      // um colega excluiu: o quadro é buscado de novo ao fechar, e o card sai dele
+      if (rumiNaoExiste(e)) { rumiLimparMemoria(); E.pf.cardsDe = null; }
       if (!E.pfCard || E.pfCard.codigo !== String(codigo)) return;   // a pessoa já abriu outro
       if (typeof aoFalhar === 'function') aoFalhar(); else fecharCardPipefy();
     });
@@ -1591,12 +1622,13 @@ function pfSalvar() {
       // os campos só fecham quando o card novo chega, e só se nada novo foi digitado
       return rumiRecarregarCardAberto(true);
     })
-    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+    .catch(rumiErroNoCard);
 }
 
 function pfMover(fase) {
   var st = E.pfCard;
   ocupado(true);
+  rumiPrenderMover(st.codigo, true);
   chamar('api_pipefyMover', st.codigo, fase)
     .then(function (r) {
       ocupado(false);
@@ -1604,7 +1636,12 @@ function pfMover(fase) {
       E.pf.cardsDe = null; // força recarregar o quadro ao fechar
       if (E.pfCard === st) return rumiRecarregarCardAberto();
     })
-    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+    .then(function () { rumiSoltarMover(st.codigo, 3000); })
+    .catch(function (e) {
+      if (e.semResposta) return rumiConferirAberto(e, st, st.codigo, fase);
+      rumiPrenderMover(st.codigo, false);
+      rumiErroNoCard(e);
+    });
 }
 
 function pfValorHtml(f) {
@@ -1705,7 +1742,7 @@ function pfComentar() {
       rumiLimparComentario('P' + st.codigo, 'pfNovoComentario', enviado);
       return rumiRecarregarCardAberto();
     })
-    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+    .catch(rumiErroNoCard);
 }
 
 function pfAvisoBase(base) {
@@ -2043,7 +2080,7 @@ function pfSalvarBase() {
       ocupado(false);
       E.meta.parametros['anexos.baseUrl'] = r.url;
       E.pf.pipes = null;
-      aviso(r.url ? 'Endereço salvo. Os anexos já abrem pelo OneDrive.' : 'Endereço apagado.');
+      aviso(r.url ? 'Endereço salvo. Abra um anexo antigo para conferir.' : 'Endereço apagado.');
       desenhar();
     })
     .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
@@ -2276,6 +2313,7 @@ function rumiReabrirJanela() {
 function rumiEsquecerPessoaAnterior() {
   var email = (E.meta && E.meta.usuario && E.meta.usuario.email) || '';
   if (email && window.RUMI_DONO_DA_TELA === email) return;
+  E.aba = 'inicio'; E.pf.atual = null; E.pf.cards = null; E.pf.cardsDe = null; E.pf.titulos = {};
   E.pfCard = null; E.cardAberto = null; E.detalhe = null; E.editando = false; E.rascunho = {}; E.novoRumi = null;
   E.senhaGerada = null; E.horas = null; E.auditoria = null; E.auditoriaPagina = 1; E.usuarios = null; E.lixeira = null; E.lacunas = null;
   E.gerenciarSecao = 'usuarios'; E.filtros = {}; E.busca = ''; E.filtrosAbertos = false; E.menuConta = false;
@@ -2325,7 +2363,9 @@ function rumiLerLink(hash) {
   var m = /^#?(card|desvio)=([^&]+)/.exec(String(hash || ''));
   if (!m) return null;
   var codigo = '';
-  try { codigo = decodeURIComponent(m[2]).trim(); } catch (e) { return null; }
+  try { codigo = decodeURIComponent(m[2]); } catch (e) { codigo = m[2]; }
+  // ponto, vírgula ou texto que veio grudado no fim do link não faz parte do código
+  codigo = (/^\s*([\w-]+)/.exec(codigo) || [])[1];
   if (!codigo || codigo.length > 80) return null;
   return { tipo: m[1], codigo: codigo };
 }
@@ -2409,6 +2449,8 @@ if (typeof mostrarLogin === 'function') {
   mostrarLogin = function (mensagem) {
     rumiGuardarAntesDeSair();
     rumiMostrarLoginBase(mensagem || (rumiLinkPendente ? 'Entre com a sua conta para abrir o card do link que você recebeu.' : ''));
+    if (rumiEntrada.email) { el('loginEmail').value = rumiEntrada.email; el('loginSenha').focus(); }
+    el('loginManter').checked = rumiEntrada.manter;
   };
 }
 
@@ -2422,15 +2464,19 @@ function rumiMantendoRolagem(desenharDeNovo) {
 /*
  * Aviso visível enquanto o servidor trabalha (salvar, mover, abrir): sem ele a
  * pessoa não sabe se o clique valeu e clica de novo ou fecha a tela. Aparece
- * depois de meio segundo e some sozinho, no máximo, em um minuto.
+ * depois de meio segundo e só some quando o pedido termina ou passa do limite de
+ * espera (rumiLimiteDeEspera).
  */
 var rumiOcupadoBase = ocupado;
-var rumiOcupadoT = null, rumiOcupadoFim = null;
+var rumiOcupadoT = null;
+var rumiOcupadoDepois = false;   // pediram para tirar o aviso com uma gravação em andamento: sai no fim dela
 ocupado = function (v) {
+  // outra tela terminou de carregar, mas ainda há algo sendo gravado: o aviso continua
+  rumiOcupadoDepois = !v && !window.RUMI_NA_ENTRADA && Object.keys(rumiGravando).length > 0;
+  if (rumiOcupadoDepois) return;
   rumiOcupadoBase(v);
   var b = document.getElementById('rumiOcupado');
   clearTimeout(rumiOcupadoT);
-  clearTimeout(rumiOcupadoFim);
   if (!v) { if (b) b.style.display = 'none'; return; }
   rumiOcupadoT = setTimeout(function () {
     if (!b) {
@@ -2442,7 +2488,6 @@ ocupado = function (v) {
       document.body.appendChild(b);
     }
     b.style.display = '';
-    rumiOcupadoFim = setTimeout(function () { b.style.display = 'none'; }, 60000);
   }, 500);
 };
 
@@ -2728,7 +2773,10 @@ function pfExcluirCard() {
       E.pf.cardsDe = null;
       if (ehModoPipe()) carregarAba();
     })
-    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+    .catch(function (e) {
+      if (rumiNaoExiste(e) && E.pfCard === st) { ocupado(false); rumiCardSumiu(); return; }
+      if (e.semResposta) rumiConferirAberto(e, st, c.codigo); else rumiErroNoCard(e);
+    });
 }
 
 function excluirDesvioDaTela() {
@@ -2742,7 +2790,10 @@ function excluirDesvioDaTela() {
     .then(function () { ocupado(false); aviso('Desvio enviado para a lixeira.', 'ok');
       if (E.cardAberto === c.codigo) { E.pfCard = null; fecharCard(); } else carregarAba();
     })
-    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+    .catch(function (e) {
+      if (rumiNaoExiste(e) && E.cardAberto === c.codigo) { ocupado(false); rumiCardSumiu(); return; }
+      if (e.semResposta) rumiConferirAberto(e, null, c.codigo); else rumiErroNoCard(e);
+    });
 }
 
 function secaoLixeira() {
@@ -2871,6 +2922,23 @@ function carregarMais(fase, deNovo) {
     .catch(function (e) { soltar(); aviso(e.message, 'erro'); rumiRedesenharQuadro(); });
 }
 
+// ======================================== pedido que fica sem resposta
+/*
+ * A internet pode travar sem cair. Depois deste tempo o pedido é cortado, a pessoa
+ * é avisada e o próximo clique manda um pedido novo. Arquivo demora para subir e
+ * para descer; as outras leem ou montam abas inteiras no servidor.
+ */
+function rumiLimiteDeEspera(acao) {
+  return /^(anexarArquivo|baixarArquivo|exportarRelatorio|conferirHoras|verificarPrazos|criarRumi)$/.test(acao) ? 240000 : 60000;
+}
+
+/** Erro de quem não teve resposta: o servidor pode ter gravado ou não. */
+function rumiSemResposta(texto) {
+  var e = new Error(texto);
+  e.semResposta = true;
+  return e;
+}
+
 // ============================ o mesmo envio repetido não grava duas vezes
 /*
  * Cada envio que CRIA algo (desvio, ação, comentário, card, anexo, Rumi) leva um
@@ -2883,7 +2951,7 @@ function carregarMais(fase, deNovo) {
  * o mesmo envio.
  */
 var RUMI_ACOES_COM_PEDIDO = /^(criarDesvio|salvarAcao|comentar|pipefyComentar|pipefyCriarCard|anexarArquivo|criarRumi|enviarFormularioPublico)$/;
-var RUMI_PEDIDO_VALE_MS = 5 * 60 * 1000;
+var RUMI_PEDIDO_VALE_MS = 10 * 60 * 1000;   // um anexo pode gastar 4 minutos; o servidor lembra por 15
 var rumiPedidos = {};
 
 var rumiChaveMemo = { acao: null, argumentos: null, chave: '' };
@@ -3095,7 +3163,7 @@ chamar = function (nome) {
     var pedido = rumiChamarRede.apply(null, args);
     rumiGravando[igual] = pedido;
     // no fim também: leitura que saiu durante a gravação traz o dado de antes
-    var soltar = function () { delete rumiGravando[igual]; rumiLimparMemoria(); rumiLendo = {}; };
+    var soltar = function () { delete rumiGravando[igual]; rumiLimparMemoria(); rumiLendo = {}; if (rumiOcupadoDepois) ocupado(false); };
     pedido.then(soltar, soltar);
     return pedido;
   }
@@ -3125,7 +3193,11 @@ chamar = function (nome) {
   if (Date.now() - guardado.t > RUMI_FRESCO_MS) {
     buscar().then(function (novo) {
       if (JSON.stringify(novo) !== JSON.stringify(guardado.v)) rumiAtualizarTela(nome, args, novo);
-    }).catch(function () { /* fica o que estava guardado */ });
+    }).catch(function (e) {
+      // fica o que estava guardado, a não ser que o card aberto já tenha sido excluído por um colega
+      var aberto = nome === 'api_pipefyCard' ? E.pfCard && E.pfCard.codigo : nome === 'api_desvio' && !E.pfCard ? E.cardAberto : null;
+      if (aberto && String(aberto) === String(args[1]) && rumiNaoExiste(e)) rumiCardSumiu();
+    });
   }
   return Promise.resolve(guardado.v);
 };
@@ -3149,14 +3221,73 @@ function rumiVersaoNova(nome, codigo, aindaVale, seguir) {
 /* Telas de entrada do site publicado (no GitHub). Dentro da planilha quem
    autentica é a conta Google e estas telas não aparecem. */
 
+/* O que já foi digitado vai junto de uma tela de entrada para a outra: e-mail, nome e
+   a escolha de "Manter conectado". A senha e o código nunca são guardados. */
+var rumiEntrada = { email: '', nome: '', manter: false };
+
+/* Na tela do código, o tipo da tela, o e-mail, a hora e a escolha de manter conectado
+   ficam nesta aba: se o celular recarregar a página na volta do e-mail, a pessoa
+   continua no mesmo lugar. */
+var RUMI_CHAVE_CODIGO = 'rumi.telaDoCodigo';
+var RUMI_CODIGO_VALE_MS = 30 * 60 * 1000;
+
+function rumiApagarTelaDoCodigo() { try { window.sessionStorage.removeItem(RUMI_CHAVE_CODIGO); } catch (e) { /* nada a apagar */ } }
+
+/** Entrou ou saiu: a próxima pessoa começa do zero. */
+function rumiEsquecerEntrada() {
+  rumiEntrada = { email: '', nome: '', manter: false };
+  rumiApagarTelaDoCodigo();
+}
+
+function rumiLembrarTelaDoCodigo(tipo, hora) {
+  if (tipo) { rumiEntrada.tipo = tipo; rumiEntrada.hora = hora || Date.now(); }
+  rumiEntrada.manter = el('loginManter').checked;
+  try {
+    window.sessionStorage.setItem(RUMI_CHAVE_CODIGO, JSON.stringify({ tipo: rumiEntrada.tipo, email: rumiEntrada.email, hora: rumiEntrada.hora, manter: rumiEntrada.manter }));
+  } catch (e) { /* sem armazenamento: só não volta depois de recarregar */ }
+}
+
+/** A página recarregou na tela do código: volta para ela. Devolve false se não havia nenhuma. */
+function rumiVoltarAoCodigo() {
+  if (el('esCodigo') || el('cdCodigo')) return true;
+  var g = null;
+  try { g = JSON.parse(window.sessionStorage.getItem(RUMI_CHAVE_CODIGO) || 'null'); } catch (e) { g = null; }
+  if (!g || !g.email || !(Date.now() - g.hora < RUMI_CODIGO_VALE_MS)) { rumiApagarTelaDoCodigo(); return false; }
+  rumiEntrada.manter = g.manter === true;
+  if (g.tipo === 'cadastro') mostrarCodigoCadastro(g.email, g.hora); else mostrarCodigoSenha(g.email, g.tipo === 'primeiro', g.hora);
+  return true;
+}
+
+/** Troca de tela de entrada levando o que já foi digitado. */
+function rumiIrEntrada(abrir, opcao) {
+  ['loginEmail', 'esEmail', 'cdEmail'].forEach(function (id) { if (el(id)) rumiEntrada.email = el(id).value.trim(); });
+  if (el('cdNome')) rumiEntrada.nome = el('cdNome').value.trim();
+  if (el('loginManter')) rumiEntrada.manter = el('loginManter').checked;
+  rumiApagarTelaDoCodigo();
+  abrir(opcao);
+}
+
 function rumiLinksLogin() {
-  return '<div class="mt-4 flex items-center justify-between text-xs">' +
-    '<button class="text-paipe-azul hover:underline" onclick="mostrarEsqueci()">Esqueci minha senha</button>' +
-    '<button class="text-paipe-azul hover:underline" onclick="mostrarCadastro()">Criar minha conta</button></div>';
+  return rumiBotaoEntrada('Primeiro acesso: criar minha senha', 'mostrarEsqueci, true') +
+    '<div class="mt-4 flex items-center justify-between text-xs">' +
+    '<button class="text-paipe-azul hover:underline" onclick="rumiIrEntrada(mostrarEsqueci)">Esqueci minha senha</button>' +
+    '<button class="text-paipe-azul hover:underline" onclick="rumiIrEntrada(mostrarCadastro)">Criar minha conta</button></div>';
+}
+
+/** Botão que leva a outra tela de entrada. */
+function rumiBotaoEntrada(rotulo, destino) {
+  return '<button class="botao mt-2 w-full justify-center" onclick="rumiIrEntrada(' + destino + ')">' + rotulo + '</button>';
 }
 
 function rumiCampoEntrada(id, rotulo, tipo, extra) {
   return '<label class="rotulo">' + rotulo + '</label><input class="campo mb-3" id="' + id + '" type="' + (tipo || 'text') + '" ' + (extra || '') + ' />';
+}
+
+/** A mesma opção da tela de entrada, para quem entra pelo código. */
+function rumiCaixaManter() {
+  return '<label class="mb-4 flex cursor-pointer items-start gap-2 text-sm text-slate-700"><input type="checkbox" id="loginManter" class="mt-0.5"' +
+      (rumiEntrada.manter ? ' checked' : '') + ' onchange="rumiLembrarTelaDoCodigo()" />' +
+    '<span>Manter conectado neste computador<br><span class="text-xs text-paipe-suave">Não marque em computador compartilhado.</span></span></label>';
 }
 
 function rumiCaixaErro() {
@@ -3165,88 +3296,146 @@ function rumiCaixaErro() {
 
 function rumiTopoEntrada(titulo, texto) {
   return '<p class="text-3xl font-bold lowercase tracking-tight text-paipe-roxo">rumi</p>' +
-    '<p class="mt-3 text-xl font-semibold">' + titulo + '</p><p class="mb-5 text-sm text-paipe-suave">' + texto + '</p>';
+    '<p class="mt-3 text-xl font-semibold">' + titulo + '</p><p class="mb-5 break-words text-sm text-paipe-suave">' + texto + '</p>';
 }
 
-function rumiBotao(id, rotulo, acao) {
+/** Botão que fala com o servidor. O principal da tela também atende à tecla Enter. */
+function rumiBotao(id, acao, secundario) {
   var b = el(id);
   b.addEventListener('click', function () {
     if (b.disabled) return;
     b.disabled = true;
     var antes = b.textContent;
     b.textContent = 'Aguarde…';
-    Promise.resolve().then(acao).catch(function (e) { erroLogin(e.message); }).then(function () {
+    el('loginErro').classList.add('hidden');
+    Promise.resolve().then(acao).catch(function (e) { erroLogin(e.message); }).then(function (r) {
+      if (r === 'entrou') return;   // o sistema está abrindo: o botão continua travado
       if (document.body.contains(b)) { b.disabled = false; b.textContent = antes; }
+    });
+  });
+  if (secundario) return;
+  Array.prototype.forEach.call(document.querySelectorAll('#raiz input'), function (x) {
+    x.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Enter' || ev.repeat) return;
+      ev.preventDefault();
+      b.click();
     });
   });
 }
 
-function mostrarCadastro() {
-  telaCentral(rumiTopoEntrada('Criar minha conta', 'Use o seu e-mail da empresa. Vamos mandar um código para confirmar que o e-mail é seu.') +
-    rumiCampoEntrada('cdNome', 'Nome completo', 'text', 'autocomplete="name"') +
-    rumiCampoEntrada('cdEmail', 'E-mail da empresa', 'email', 'autocomplete="email"') +
+/** Só os números do que foi digitado ou colado ("012 345", "Código: 012345"). */
+function rumiLerCodigo(id) {
+  var codigo = el(id).value.replace(/\D/g, '');
+  if (codigo.length !== 6) { el(id).focus(); throw new Error('O código tem 6 números. Confira e digite de novo.'); }
+  return codigo;
+}
+
+/** Entra com o código. "Manter conectado" é gravado antes, para o servidor já emitir a sessão longa. */
+function rumiEntrarPeloCodigo(acao, dados, mensagem) {
+  try {
+    if (el('loginManter').checked) localStorage.setItem(CHAVE_MANTER, '1'); else localStorage.removeItem(CHAVE_MANTER);
+  } catch (e) { /* sem armazenamento: sessão comum */ }
+  return enviarApi(acao, dados).then(function (r) {
+    guardarToken(r.token);
+    aviso(mensagem, 'ok');
+    iniciar();
+    return 'entrou';
+  }, function (e) {
+    try { localStorage.removeItem(CHAVE_MANTER); } catch (x) { /* nada a apagar */ }
+    throw e;
+  });
+}
+
+/** outroCodigo: a pessoa voltou da tela do código para pedir outro (a senha não fica guardada). */
+function mostrarCadastro(outroCodigo) {
+  telaCentral(rumiTopoEntrada('Criar minha conta', 'Use o seu e-mail da empresa. Vamos mandar um código para confirmar que o e-mail é seu. Se a Qualidade já cadastrou você, use ' +
+      '<button class="text-paipe-azul hover:underline" onclick="rumiIrEntrada(mostrarEsqueci, true)">Primeiro acesso</button>.') +
+    (outroCodigo ? '<p class="mb-3 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">Digite a senha de novo para receber outro código.</p>' : '') +
+    rumiCampoEntrada('cdNome', 'Nome completo', 'text', 'autocomplete="name" value="' + esc(rumiEntrada.nome) + '"') +
+    rumiCampoEntrada('cdEmail', 'E-mail da empresa', 'email', 'autocomplete="email" value="' + esc(rumiEntrada.email) + '"') +
     rumiCampoEntrada('cdSenha', 'Senha (mínimo 8 caracteres)', 'password', 'autocomplete="new-password"') +
     rumiCampoEntrada('cdRepete', 'Repita a senha', 'password', 'autocomplete="new-password"') +
     rumiCaixaErro() +
     '<button class="botao-primario w-full justify-center" id="cdBotao">Enviar código</button>' +
-    '<button class="botao mt-2 w-full justify-center" onclick="mostrarLogin(\'\')">Voltar</button>');
-  rumiBotao('cdBotao', 'Enviar código', function () {
-    var nome = el('cdNome').value.trim(), email = el('cdEmail').value.trim().toLowerCase(), senha = el('cdSenha').value;
+    rumiBotaoEntrada('Voltar', 'mostrarLogin, \'\''));
+  rumiBotao('cdBotao', function () {
+    var b = el('cdBotao'), nome = el('cdNome').value.trim(), email = el('cdEmail').value.trim().toLowerCase(), senha = el('cdSenha').value;
     if (senha.length < 8) throw new Error('A senha precisa ter pelo menos 8 caracteres.');
     if (senha !== el('cdRepete').value) throw new Error('As duas senhas não são iguais.');
-    return enviarApi('cadastroIniciar', { nome: nome, email: email, senha: senha }).then(function () { mostrarCodigoCadastro(email); });
+    return enviarApi('cadastroIniciar', { nome: nome, email: email, senha: senha }).then(function () {
+      if (!document.body.contains(b)) return;   // a pessoa já saiu desta tela
+      rumiEntrada.nome = nome;
+      mostrarCodigoCadastro(email);
+    });
   });
-  el('cdNome').focus();
+  el(!rumiEntrada.nome ? 'cdNome' : !rumiEntrada.email ? 'cdEmail' : 'cdSenha').focus();
 }
 
-function mostrarCodigoCadastro(email) {
-  telaCentral(rumiTopoEntrada('Digite o código', 'Enviamos um código de 6 números para <b>' + esc(email) + '</b>. Ele chega em instantes; confira também a caixa de spam.') +
-    rumiCampoEntrada('cdCodigo', 'Código', 'text', 'inputmode="numeric" maxlength="6" autocomplete="one-time-code"') +
+function mostrarCodigoCadastro(email, hora) {
+  rumiEntrada.email = email;
+  telaCentral(rumiTopoEntrada('Confira o seu e-mail', 'Enviamos um e-mail para <b>' + esc(email) + '</b>. Digite aqui o código de 6 números que veio nele. Confira também a caixa de spam.') +
+    rumiCampoEntrada('cdCodigo', 'Código', 'text', 'inputmode="numeric" autocomplete="one-time-code"') +
+    rumiCaixaManter() +
     rumiCaixaErro() +
     '<button class="botao-primario w-full justify-center" id="cdConfirmar">Confirmar e entrar</button>' +
-    '<button class="botao mt-2 w-full justify-center" onclick="mostrarCadastro()">Voltar</button>');
-  rumiBotao('cdConfirmar', 'Confirmar e entrar', function () {
-    return enviarApi('cadastroConfirmar', { email: email, codigo: el('cdCodigo').value.trim() }).then(function (r) {
-      guardarToken(r.token);
-      aviso('Conta criada. Bem-vindo ao Rumi!', 'ok');
-      iniciar();
-    });
+    rumiBotaoEntrada('Enviar outro código', 'mostrarCadastro, true') +
+    rumiBotaoEntrada('Voltar', 'mostrarCadastro') +
+    '<p class="mt-5 border-t border-paipe-borda pt-4 text-sm text-paipe-suave">Se o e-mail disser que você já tem conta, crie a sua senha por aqui:</p>' +
+    rumiBotaoEntrada('Já tenho conta: criar a senha', 'mostrarEsqueci, true'));
+  rumiLembrarTelaDoCodigo('cadastro', hora);
+  rumiBotao('cdConfirmar', function () {
+    return rumiEntrarPeloCodigo('cadastroConfirmar', { email: email, codigo: rumiLerCodigo('cdCodigo') }, 'Conta criada. Bem-vindo ao Rumi!');
   });
   el('cdCodigo').focus();
 }
 
-function mostrarEsqueci() {
-  telaCentral(rumiTopoEntrada('Esqueci minha senha', 'Informe o seu e-mail. Se ele tiver conta no Rumi, você recebe um código para criar uma senha nova.') +
-    rumiCampoEntrada('esEmail', 'E-mail', 'email', 'autocomplete="email"') +
+/** Primeiro acesso e Esqueci minha senha são o mesmo caminho: um código por e-mail para criar a senha. */
+function mostrarEsqueci(primeiro) {
+  telaCentral((primeiro ? rumiTopoEntrada('Primeiro acesso', 'Para quem já foi cadastrado no Rumi e ainda não tem senha. Informe o seu e-mail da empresa. Se ele estiver cadastrado, você recebe um código para criar a senha.')
+      : rumiTopoEntrada('Esqueci minha senha', 'Informe o seu e-mail. Se ele tiver conta no Rumi, você recebe um código para criar uma senha nova.')) +
+    rumiCampoEntrada('esEmail', 'E-mail', 'email', 'autocomplete="email" value="' + esc(rumiEntrada.email) + '"') +
     rumiCaixaErro() +
     '<button class="botao-primario w-full justify-center" id="esBotao">Enviar código</button>' +
-    '<button class="botao mt-2 w-full justify-center" onclick="mostrarLogin(\'\')">Voltar</button>');
-  rumiBotao('esBotao', 'Enviar código', function () {
-    var email = el('esEmail').value.trim().toLowerCase();
-    return enviarApi('senhaEsqueci', { email: email }).then(function () { mostrarCodigoSenha(email); });
+    rumiBotaoEntrada('Voltar', 'mostrarLogin, \'\''));
+  rumiBotao('esBotao', function () {
+    var b = el('esBotao'), email = el('esEmail').value.trim().toLowerCase();   // b: se a pessoa já saiu desta tela, a resposta não muda nada
+    return enviarApi('senhaEsqueci', { email: email }).then(function () { if (document.body.contains(b)) mostrarCodigoSenha(email, primeiro); });
   });
   el('esEmail').focus();
 }
 
-function mostrarCodigoSenha(email) {
-  telaCentral(rumiTopoEntrada('Criar uma senha nova', 'Se <b>' + esc(email) + '</b> tiver conta, o código já está a caminho (confira também o spam). ' +
+function mostrarCodigoSenha(email, primeiro, hora) {
+  rumiEntrada.email = email;
+  var tipo = primeiro ? 'primeiro' : 'senha';
+  telaCentral(rumiTopoEntrada(primeiro ? 'Criar a sua senha' : 'Criar uma senha nova', 'Se <b>' + esc(email) + '</b> tiver conta, o código já está a caminho (confira também o spam). ' +
     'Se em alguns minutos não chegar nada, esse e-mail pode não ter conta: volte e use <b>Criar minha conta</b>.') +
-    rumiCampoEntrada('esCodigo', 'Código', 'text', 'inputmode="numeric" maxlength="6" autocomplete="one-time-code"') +
+    rumiCampoEntrada('esCodigo', 'Código', 'text', 'inputmode="numeric" autocomplete="one-time-code"') +
     rumiCampoEntrada('esNova', 'Nova senha (mínimo 8 caracteres)', 'password', 'autocomplete="new-password"') +
     rumiCampoEntrada('esRepete', 'Repita a nova senha', 'password', 'autocomplete="new-password"') +
+    rumiCaixaManter() +
     rumiCaixaErro() +
+    '<p id="esAviso" class="mb-3 hidden rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">Se o e-mail tiver conta, um novo código está a caminho. O anterior não vale mais.</p>' +
     '<button class="botao-primario w-full justify-center" id="esSalvar">Salvar e entrar</button>' +
-    '<button class="botao mt-2 w-full justify-center" onclick="mostrarEsqueci()">Voltar</button>');
-  rumiBotao('esSalvar', 'Salvar e entrar', function () {
-    var nova = el('esNova').value;
+    '<button class="botao mt-2 w-full justify-center" id="esOutro">Enviar outro código</button>' +
+    rumiBotaoEntrada('Voltar', 'mostrarEsqueci' + (primeiro ? ', true' : '')));
+  rumiLembrarTelaDoCodigo(tipo, hora);
+  rumiBotao('esSalvar', function () {
+    var codigo = rumiLerCodigo('esCodigo'), nova = el('esNova').value;
     if (nova.length < 8) throw new Error('A nova senha precisa ter pelo menos 8 caracteres.');
     if (nova !== el('esRepete').value) throw new Error('As duas senhas não são iguais.');
-    return enviarApi('senhaRedefinir', { email: email, codigo: el('esCodigo').value.trim(), senhaNova: nova }).then(function (r) {
-      guardarToken(r.token);
-      aviso('Senha alterada.', 'ok');
-      iniciar();
-    });
+    return rumiEntrarPeloCodigo('senhaRedefinir', { email: email, codigo: codigo, senhaNova: nova }, primeiro ? 'Senha criada. Bem-vindo ao Rumi!' : 'Senha alterada.');
   });
+  rumiBotao('esOutro', function () {
+    el('esAviso').classList.add('hidden');
+    // limpa agora e não na resposta: até ela chegar, a pessoa já pode estar digitando a senha
+    el('esCodigo').value = '';
+    el('esCodigo').focus();
+    return enviarApi('senhaEsqueci', { email: email }).then(function () {
+      if (!el('esOutro')) return;   // a pessoa já saiu desta tela
+      rumiLembrarTelaDoCodigo(tipo);
+      el('esAviso').classList.remove('hidden');
+    });
+  }, true);
   el('esCodigo').focus();
 }
 
@@ -3375,7 +3564,8 @@ function rumiTamanhoDaColuna(recarregar) {
   return Math.min(200, Math.max.apply(null, [25].concat(E.quadro.colunas.map(function (c) { return c.cards.length; }))));
 }
 
-function carregarAba(recarregar) {
+/** quieto: confere de novo sem avisar; se falhar, a tela fica como está. */
+function carregarAba(recarregar, quieto) {
   if (window.RUMI_NA_ENTRADA) return Promise.resolve();
   var numero = ++rumiCarga;
   // filtro ou busca novos, em qualquer tela, valem desde a primeira página da Lista
@@ -3441,11 +3631,82 @@ function carregarAba(recarregar) {
   }).catch(function (e) {
     if (!vale()) return;
     ocupado(false);
+    if (quieto) return;
     E.erroAba = { aba: E.aba };
     if (!E.notificacoes) E.notificacoes = [];
     aviso(e.message, 'erro');
     desenhar();
   });
+}
+
+// ------------------------------------------- pedido sem resposta e card excluído por um colega
+/* Sem resposta, o servidor pode ter gravado ou não: a tela busca de novo o que vale. */
+
+/** O servidor disse que o card ou desvio não existe mais? */
+function rumiNaoExiste(e) { return /não encontrado/.test((e && e.message) || ''); }
+
+/** Erro ao mover ou criar pelo quadro. */
+function rumiErroNoQuadro(e) {
+  ocupado(false);
+  aviso(e.message, 'erro');
+  if (e.semResposta || rumiNaoExiste(e)) { rumiLimparMemoria(); carregarAba(false, true); }
+}
+
+/** Erro em algo feito dentro do card: ele continua aberto, com o que foi digitado, e o quadro se acerta ao fechar. */
+function rumiErroNoCard(e) {
+  ocupado(false);
+  aviso(e.message, 'erro');
+  if (e.semResposta || rumiNaoExiste(e)) E.pf.cardsDe = null;
+}
+
+/**
+ * Mover ou excluir ficou sem resposta: busca de novo o card (st) ou o desvio antes de dizer
+ * qualquer coisa. Só pede para tentar de novo se ele continua como estava ou se a busca
+ * também falhou. destino: a fase para onde ele ia.
+ */
+function rumiConferirAberto(erro, st, cod, destino) {
+  var mesmo = function () { return st ? E.pfCard === st : !E.pfCard && E.cardAberto === cod; };
+  var demora = setTimeout(function () { aviso('O servidor não respondeu. Conferindo se o card foi alterado.'); }, 3000);
+  ocupado(true);
+  E.pf.cardsDe = null;
+  return chamar(st ? 'api_pipefyCard' : 'api_desvio', cod).then(function (d) {
+    clearTimeout(demora);
+    ocupado(false);
+    var moveu = !!destino && (st ? d.card : d.campos).fase === destino;
+    if (mesmo()) {
+      if (st) st.dados = d; else E.detalhe = d;
+      rumiMantendoRolagem(st ? desenharCardPipefy : desenharDetalhe);
+    }
+    if (!moveu) { rumiPrenderMover(cod, false); aviso(erro.message, 'erro'); return; }
+    aviso('O card já foi movido para ' + destino + '.', 'ok');
+    rumiSoltarMover(cod, 5000);
+  }, function (e) {
+    clearTimeout(demora);
+    ocupado(false);
+    rumiPrenderMover(cod, false);
+    if (mesmo() && rumiNaoExiste(e)) rumiCardSumiu(); else aviso((rumiNaoExiste(e) ? e : erro).message, 'erro');
+  });
+}
+
+/** Cards com um "mover" em andamento: os botões de mover deles não aceitam outro clique. */
+var rumiMovendo = {};
+function rumiMoverPreso() { return !!rumiMovendo[E.pfCard ? E.pfCard.codigo : E.cardAberto]; }
+function rumiPrenderMover(cod, prender) {
+  if (prender) rumiMovendo[cod] = true; else delete rumiMovendo[cod];
+  document.querySelectorAll('#camada [data-mover]').forEach(function (b) { b.disabled = rumiMoverPreso(); });
+}
+
+/** O card mudou de fase e o botão de outra ficou no mesmo lugar: dá tempo de ler antes de aceitar outro clique. */
+function rumiSoltarMover(cod, ms) { setTimeout(function () { rumiPrenderMover(cod, false); }, ms); }
+
+/** O card aberto já não está no Rumi: fecha e atualiza o quadro. Com texto digitado, fica para a pessoa copiar. */
+function rumiCardSumiu() {
+  var nome = E.pfCard ? 'Este card' : 'Este desvio';
+  rumiLimparMemoria();
+  E.pf.cardsDe = null;
+  if (rumiAlteracoesPendentes()) { aviso(nome + ' já não está mais no Rumi. Copie o que escreveu antes de fechar.', 'erro'); return; }
+  aviso(nome + ' já não está mais no Rumi.');
+  if (E.pfCard) fecharCardPipefy(); else fecharCard();
 }
 
 /** Redesenha a tela sem tirar as colunas e a página do ponto em que estavam. */
@@ -3585,7 +3846,7 @@ function moverCard(codigo, fase) {
       if (String(E.cardAberto) === String(codigo)) recarregarDetalhe().catch(function (e) { aviso(e.message, 'erro'); });
       return carregarAba();
     })
-    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+    .catch(rumiErroNoQuadro);
 }
 
 function irAbaDetalhe(aba) {
@@ -3653,6 +3914,7 @@ function abrirCard(codigo) {
     .catch(function (e) {
       if (E.cardAberto !== codigo) return;
       aviso(e.message, 'erro');
+      if (rumiNaoExiste(e)) rumiLimparMemoria();   // um colega excluiu: o quadro vem de novo do servidor, sem ele
       fecharCard();
     });
 }
@@ -3725,13 +3987,19 @@ function moverDaTela(fase) {
   var justificativa = prompt('Justificativa (opcional) para mover o card para "' + fase + '":', '');
   if (justificativa === null) return;
   ocupado(true);
+  rumiPrenderMover(cod, true);
   chamar('api_moverFase', cod, fase, justificativa)
     .then(function () {
       ocupado(false);
       aviso('Card movido para ' + fase + '.', 'ok');
       if (E.cardAberto === cod) return recarregarDetalhe();
     })
-    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+    .then(function () { rumiSoltarMover(cod, 3000); })
+    .catch(function (e) {
+      if (e.semResposta) return rumiConferirAberto(e, null, cod, fase);
+      rumiPrenderMover(cod, false);
+      rumiErroNoCard(e);
+    });
 }
 
 function comentar() {
@@ -3998,6 +4266,14 @@ function salvarUsuario() {
     .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
 }
 
+/** Contas ativas que ainda não têm senha, para o administrador lembrar cada uma. */
+function rumiSemSenha(lista) {
+  var sem = lista.filter(function (x) { return x.ativo && !x.temSenha; });
+  return sem.length ? '<div class="painel mb-4 p-4 text-sm" id="semSenha" style="border-left:4px solid #f59e0b">' +
+    '<p class="font-semibold">Ainda não criaram a senha: ' + sem.length + '</p>' +
+    '<p class="mt-1 text-xs text-paipe-suave" style="overflow-wrap:anywhere">' + sem.map(function (x) { return esc(x.email); }).join(', ') + '</p></div>' : '';
+}
+
 // ------------------------------------------------------- editar campos dos Rumis
 /** "15/03/2027 23:59" <-> valor do calendário com hora. */
 function rumiBrParaLocal(s) {
@@ -4131,8 +4407,10 @@ function rumiEsquecerTextos() { E.textos = {}; E.novoDesvioGuardado = null; }
 
 // sair da página (Voltar, F5, fechar a aba) com texto não salvo: o navegador pergunta
 window.addEventListener('beforeunload', function (ev) {
-  if (!window.RUMI_NA_SESSAO) return;
-  if (!rumiAlteracoesPendentes() && !window.RUMI_ENVIANDO_ARQUIVO) return;
+  // formulário público: aberto, com algo preenchido e ainda não enviado
+  var formulario = el('fmEnviar') && typeof FM_VALORES !== 'undefined' &&
+    Object.keys(FM_VALORES).some(function (k) { return String(FM_VALORES[k] || '').trim(); });
+  if (!formulario && !(window.RUMI_NA_SESSAO && (rumiAlteracoesPendentes() || window.RUMI_ENVIANDO_ARQUIVO))) return;
   ev.preventDefault();
   ev.returnValue = '';
 });
@@ -4247,7 +4525,7 @@ function rumiObrigatoriosVazios(d) {
   var fase = d.card.fase, primeira = d.fases[0] && d.fases[0].nome === fase, valor = {};
   d.campos.forEach(function (f) { valor[f.campoId] = f.valor; });
   return d.definicoes.filter(function (x) {
-    return x.obrigatorio && x.tipo !== 'statement' && !valor[x.campoId] && !(x.tipo === 'attachment' && d.anexos.length) &&
+    return x.obrigatorio && !/^(statement|label_select|connector)$/.test(x.tipo) && !valor[x.campoId] && !(x.tipo === 'attachment' && d.anexos.length) &&
       (x.fase === fase || primeira && x.fase === 'Formulário inicial');
   }).map(function (x) { return x.rotulo; });
 }
@@ -4883,7 +5161,8 @@ function secaoUsuarios(atual) {
   var semLista = E.usuarios ? '' : '<tr><td colspan="7" class="py-6 text-center text-sm text-paipe-suave">Carregando…</td></tr>';
   return '<h2 class="mb-1 text-lg font-semibold">Usuários e permissões</h2>' +
     '<p class="mb-4 text-sm text-paipe-suave">DESENVOLVEDOR faz tudo, inclusive o que é do sistema · ADMIN administra usuários, fases e lixeira · GESTOR e ANALISTA fazem tudo nos cards (criam, preenchem, movem, concluem e excluem) · LEITOR só consulta. Quem cria a própria conta entra como ANALISTA. ' +
-      'Cadastrar não libera o acesso: quem entra no site precisa de uma senha, e ela é sorteada aqui.</p>' +
+      'Cadastrar não libera o acesso: quem entra no site precisa de uma senha. A pessoa cria a dela em <b>Primeiro acesso</b>, na tela de entrada, ou um administrador sorteia uma aqui.</p>' +
+    (ehAdmin ? rumiSemSenha(lista) : '') +
     (E.senhaGerada ? caixaSenhaGerada() : '') +
     (ehAdmin ?
       '<div class="painel mb-4 p-4">' +
@@ -5597,7 +5876,8 @@ function fmIniciar() {
       document.getElementById('raiz').innerHTML =
         '<div class="grid min-h-screen place-items-center px-4"><div class="painel max-w-md p-8 text-center">' +
         '<p class="font-semibold text-red-600">Não foi possível abrir o formulário</p>' +
-        '<p class="mt-2 text-sm text-paipe-suave">' + esc(e.message) + '</p></div></div>';
+        '<p class="mt-2 text-sm text-paipe-suave">' + esc(e.message) + '</p>' +
+        '<button class="botao-primario mx-auto mt-5" onclick="fmIniciar()">Tentar de novo</button></div></div>';
     });
 }
 
@@ -5607,11 +5887,11 @@ function fmIniciar() {
  * ------------------------------------------------------------------------ */
 
 function telaCentral(interno) {
-  ocupado(false);
   window.RUMI_NA_SESSAO = false;
   window.RUMI_NA_ENTRADA = true;
   window.RUMI_VEZ = (window.RUMI_VEZ || 0) + 1;
   rumiCarga++;
+  ocupado(false);
   document.getElementById('raiz').innerHTML =
     '<div class="grid min-h-screen place-items-center px-4" style="background:linear-gradient(135deg,#f1f5f9,#e2e8f0)">' +
     '<div class="painel w-full max-w-sm p-7">' + interno + '</div></div>';
@@ -5622,7 +5902,7 @@ function mostrarLogin(mensagem) {
   telaCentral(
     '<p class="text-3xl font-bold lowercase tracking-tight text-paipe-roxo">rumi</p>' +
     '<p class="mb-6 text-sm font-semibold uppercase tracking-wide text-paipe-suave">Gestão da Qualidade</p>' +
-    (mensagem ? '<p class="mb-3 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">' + esc(mensagem) + '</p>' : '') +
+    (mensagem ? '<p id="loginAviso" class="mb-3 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">' + esc(mensagem) + '</p>' : '') +
     '<label class="rotulo">E-mail</label>' +
     '<input class="campo mb-3" id="loginEmail" type="email" autocomplete="username" />' +
     '<label class="rotulo">Senha</label>' +
@@ -5715,6 +5995,11 @@ function mostrarTrocaSenha(obrigatoria) {
         erroLogin(e.message);
       });
   });
+  ['tsAtual', 'tsNova', 'tsRepete'].forEach(function (id) {
+    document.getElementById(id).addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' && !ev.repeat) document.getElementById('tsBotao').click();
+    });
+  });
   document.getElementById('tsAtual').focus();
 }
 
@@ -5769,7 +6054,7 @@ function abrirRota() {
     return;
   }
   if (tokenAtual()) iniciar();
-  else mostrarLogin('');
+  else if (!rumiVoltarAoCodigo()) mostrarLogin('');
 }
 
 window.addEventListener('DOMContentLoaded', function () {
