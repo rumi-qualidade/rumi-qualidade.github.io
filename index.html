@@ -90,6 +90,113 @@
   .tabela thead th { @apply border-b border-paipe-borda bg-slate-50 px-3 py-2 text-left text-xs font-semibold uppercase text-paipe-suave; }
   .tabela tbody td { @apply border-b border-slate-100 px-3 py-2; }
   .tabela tbody tr:hover { @apply bg-slate-50; }
+
+  /* ================= CELULAR (celular.css) =================
+     Só vale em tela estreita. No computador nada daqui é usado:
+     as classes "cel-" não têm efeito fora destes blocos. */
+
+  /* o aviso não segura o toque no botão que está embaixo dele */
+  #avisos { pointer-events: none; }
+
+  /* card: nome de campo e valor compridos quebram em vez de vazar */
+  #camada dl.grid > div { min-width: 0; }
+  #camada dl.grid dd, #camada .rotulo { overflow-wrap: anywhere; }
+
+  /* anexo: até três linhas do nome */
+  #camada .cel-nome-anexo { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+
+  /* relatório: o cabeçalho e o código ficam à vista ao rolar */
+  #raiz .rel-tabela { border-collapse: separate; border-spacing: 0; }
+  #raiz .rel-tabela th { position: sticky; top: 0; z-index: 2; background: #f8fafc; }
+  #raiz .rel-tabela td:first-child { position: sticky; left: 0; z-index: 1; background: #fff; border-right: 1px solid #e2e8f0; }
+  #raiz .rel-tabela th:first-child { left: 0; z-index: 3; border-right: 1px solid #e2e8f0; }
+
+  /* até 1023px as três colunas do card não cabem lado a lado */
+  @media (max-width: 1023px) {
+    /* card aberto: tela cheia, uma rolagem só, com fechar e salvar sempre à vista */
+    #camada .cel-fundo { padding: 0; }
+    #camada .cel-janela { display: block; height: 100%; max-height: none; overflow-y: auto; border-radius: 0; }
+    #camada .cel-janela > .rolagem { overflow: visible; }
+    #camada #celAcoes { scroll-margin-top: 54px; }
+    #camada .cel-janela > .rolagem > header, #camada .cel-janela .p-6 { padding-left: 16px; padding-right: 16px; }
+    #camada .cel-fixa { display: flex; position: sticky; top: 0; z-index: 20; align-items: center; gap: 8px; padding: 8px 12px;
+      background: #fff; border-bottom: 1px solid #e2e8f0; }
+  }
+
+  /* tela média (tablet, celular deitado): abas e tabelas rolam em vez de alargar a página ou esconder coluna */
+  @media (max-width: 1099px) {
+    #raiz .cel-abas { display: flex; flex: 1 1 0%; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+    #raiz .cel-abas::-webkit-scrollbar { display: none; }
+    #raiz .cel-abas .aba { flex-shrink: 0; white-space: nowrap; }
+    /* tabela larga rola dentro do quadro dela, sem esconder coluna */
+    #raiz .painel.overflow-hidden, #camada .painel.overflow-hidden { overflow-x: auto; }
+  }
+
+  @media (max-width: 767px) {
+    /* campo com letra menor que 16px faz o iPhone dar zoom sozinho ao tocar */
+    #raiz input, #raiz select, #raiz textarea,
+    #camada input, #camada select, #camada textarea { font-size: 16px; }
+
+    .cel-some { display: none !important; }
+
+    /* topo: logo, título em até duas linhas, sino, botão novo e conta */
+    #raiz .cel-topo { gap: 8px; padding-left: 12px; padding-right: 12px; }
+    #raiz .cel-titulo { flex: 1 1 0%; min-width: 0; margin: 0; }
+    #raiz .cel-titulo h1 { font-size: 13px; line-height: 17px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    #raiz .cel-acoes { gap: 8px; flex-shrink: 0; }
+    #raiz .cel-acoes .botao-primario { padding: 8px 10px; gap: 4px; white-space: nowrap; }
+
+    /* segunda linha: os botões dividem a largura */
+    #raiz .cel-barra { padding-left: 12px; padding-right: 12px; }
+    #raiz .cel-barra > div { width: 100%; margin-left: 0; }
+    #raiz .cel-barra .botao { flex: 1 1 auto; justify-content: center; white-space: nowrap; font-size: 13px; padding-left: 8px; padding-right: 8px; }
+
+    /* abas numa linha que rola; busca e filtro na linha de baixo */
+    #raiz .cel-linha-abas { flex-wrap: wrap; padding-left: 12px; padding-right: 12px; }
+    #raiz .cel-abas { flex: 1 0 100%; }
+    #raiz .cel-abas .aba { padding: 10px 12px; }
+    #raiz .cel-busca { width: 100%; margin-left: 0; padding-top: 4px; }
+    #raiz .cel-busca:empty { display: none; }
+    #raiz .cel-busca > div { flex: 1 1 0%; }
+    #raiz .cel-busca input { width: 100%; }
+    #raiz .cel-busca > button { padding: 9px; margin-left: auto; }
+
+    /* filtros em duas colunas, sem tomar a tela inteira */
+    #raiz .cel-filtros { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; padding: 12px; max-height: 45vh; overflow-y: auto; }
+    #raiz .cel-filtros .campo { width: 100%; }
+    #raiz .cel-filtros .botao { justify-content: center; }
+
+    /* Início: a busca ocupa a linha */
+    #raiz .cel-cheio, #raiz .cel-cheio input { width: 100%; }
+
+    /* quadro: o topo do celular é mais alto que o do computador */
+    #raiz [data-pfcoluna], #raiz [data-coluna] { max-height: calc(100vh - 310px); max-height: calc(100dvh - 310px); }
+
+    #raiz .tabela td.font-medium { min-width: 190px; }
+    #raiz .tabela .campo { min-width: 84px; }
+    #raiz .tabela td:last-child > .campo { min-width: 220px; }
+
+    /* Gerenciar: o menu vira uma linha que rola */
+    #raiz .cel-gerenciar { flex-direction: column; }
+    #raiz .cel-gerenciar > nav { display: flex; width: 100%; gap: 4px; overflow-x: auto; border-right: 0; border-bottom: 1px solid #e2e8f0; padding: 8px 12px; }
+    #raiz .cel-gerenciar > nav > button { width: auto; flex-shrink: 0; white-space: nowrap; }
+    #raiz .cel-gerenciar > div { padding: 16px; }
+
+    #raiz .cel-quebra { flex-wrap: wrap; }
+
+    /* Criar Rumi */
+    #camada .cel-criar { max-height: 100%; }
+    #camada .cel-criar header, #camada .cel-criar #nrCorpo, #camada .cel-criar footer { padding-left: 16px; padding-right: 16px; }
+
+    /* alertas: o texto ocupa a linha e os botões descem */
+    #raiz .cel-alerta { flex-wrap: wrap; }
+    #raiz .cel-alerta > div { flex: 1 1 calc(100% - 48px); }
+
+    /* painéis: nenhum quadro passa da borda */
+    #raiz .grid > .painel { min-width: 0; overflow-x: auto; }
+
+    #avisos { left: 16px; top: 64px; bottom: auto; }
+  }
 </style>
 
   </head>
@@ -212,7 +319,7 @@ var ARGUMENTOS_API = {
   api_comentar: ['codigo', 'texto'],
   api_acoes: ['filtros'],
   api_salvarAcao: ['codigo', 'dados'],
-  api_excluirAcao: ['codigo', 'seq'],
+  api_excluirAcao: ['codigo', 'seq', 'acaoVista'],
   api_kpi: ['filtros'],
   api_responsaveis: ['filtros'],
   api_relatorio: ['chave', 'filtros', 'limite'],
@@ -263,7 +370,9 @@ function enviarApi(acao, argumentos) {
       }
       if (typeof rumiPedidoRespondido === 'function' && !resposta.pedidoEmAndamento) rumiPedidoRespondido(acao, argumentos);
       if (!resposta.ok) {
-        if (resposta.sessaoInvalida) {
+        var tokenAgora = tokenAtual();
+        // resposta atrasada de uma sessão antiga não derruba quem acabou de entrar
+        if (resposta.sessaoInvalida && !(tokenAgora && tokenAgora !== token) && !document.getElementById('loginBotao')) {
           guardarToken(null);
           if (typeof mostrarLogin === 'function') mostrarLogin('Sua sessão expirou. Entre de novo.');
         }
@@ -375,11 +484,6 @@ function paraIso(v) {
   return d ? d.toISOString() : '';
 }
 
-function dataCurta(v) {
-  var d = paraData(v);
-  if (!d) return '—';
-  return d.toLocaleDateString('pt-BR', { timeZone: 'UTC' });
-}
 
 function dataHora(v) {
   var d = paraData(v);
@@ -392,11 +496,6 @@ function dataHora(v) {
 
 var MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
-function seloVencimento(v) {
-  var d = paraData(v);
-  if (!d) return '';
-  return 'Venc ' + MESES[d.getUTCMonth()] + ', ' + d.getUTCDate();
-}
 
 function distancia(v) {
   var d = paraData(v);
@@ -418,7 +517,6 @@ function num(v, casas) {
   });
 }
 
-function pct(v) { return v === null || v === undefined ? '—' : Number(v).toFixed(1) + '%'; }
 
 /** Mistura a cor da fase com branco, para o fundo das pílulas. */
 function corClara(hex) {
@@ -520,46 +618,48 @@ function alternarMenuConta() {
   desenhar();
 }
 
-function desenhar() {
+function rumiDesenharTela() {
   var u = (E.meta && E.meta.usuario) || { nome: '', papel: 'LEITOR', podeEditar: false };
   var naoLidas = E.notificacoes.filter(function (n) { return !n.lida; }).length;
 
   var html =
     '<header class="z-30 border-b border-paipe-borda bg-white">' +
-      '<div class="flex h-14 items-center gap-3 px-5">' +
+      '<div class="cel-topo flex h-14 items-center gap-3 px-5">' +
         '<button onclick="irPara(\'inicio\')" title="Rumi Gestão da Qualidade — Início" class="flex items-baseline gap-2 text-2xl font-bold lowercase tracking-tight text-paipe-roxo">rumi<span class="hidden text-[11px] font-semibold uppercase tracking-wide text-paipe-suave xl:inline">Gestão da Qualidade</span></button>' +
-        '<div class="mx-2 flex items-center gap-2">' +
-          '<span class="grid h-7 w-7 place-items-center rounded-md bg-cyan-100 text-cyan-700">' + icone('fluxo', 16) + '</span>' +
+        '<div class="cel-titulo mx-2 flex items-center gap-2">' +
+          '<span class="cel-some grid h-7 w-7 place-items-center rounded-md bg-cyan-100 text-cyan-700">' + icone('fluxo', 16) + '</span>' +
           '<h1 class="text-[15px] font-semibold">' + esc(tituloTopo()) + '</h1>' +
         '</div>' +
-        '<div class="ml-auto flex items-center gap-3">' +
+        '<div class="cel-acoes ml-auto flex items-center gap-3">' +
           '<button class="relative rounded p-1.5 text-paipe-suave hover:bg-slate-100" onclick="irPara(\'alertas\')" title="Alertas e notificações">' +
             icone('sino', 18) +
             (naoLidas ? '<span class="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">' + (naoLidas > 99 ? '99+' : naoLidas) + '</span>' : '') +
           '</button>' +
           botaoNovoTopo(u) +
-          '<span class="text-xs font-semibold tracking-tight text-slate-500">dsm-firmenich</span>' +
+          '<span class="cel-some text-xs font-semibold tracking-tight text-slate-500">dsm-firmenich</span>' +
           menuConta(u) +
         '</div>' +
       '</div>' +
 
-      '<div class="flex items-center gap-1 px-5 pb-1' + (ehInicio() ? ' hidden' : '') + '">' +
+      '<div class="cel-barra flex items-center gap-1 px-5 pb-1' + (ehInicio() ? ' hidden' : '') + '">' +
         // Só entra aqui o que leva a alguma tela. O Pipefy mostrava, ao lado
         // de Pipe, mais quatro módulos (IA, automação, integração e conexão
         // de serviços) que este sistema não tem. Rótulo que não clica em nada
         // só promete função inexistente, então eles saíram da barra.
-        '<span class="inline-flex items-center gap-1.5 rounded-md border border-paipe-borda px-3 py-1.5 text-sm font-semibold">' + icone('fluxo', 15) + ' Rumi</span>' +
+        '<span class="cel-some inline-flex items-center gap-1.5 rounded-md border border-paipe-borda px-3 py-1.5 text-sm font-semibold">' + icone('fluxo', 15) + ' Rumi</span>' +
         '<div class="ml-auto flex items-center gap-2">' +
           (ehModoPipe() ? '' : '<button class="botao" onclick="irPara(\'formulario\')">' + icone('compartilhar', 15) + ' Compartilhar formulário</button>') +
           '<button class="botao" onclick="irPara(\'gerenciar\')">' + icone('engrenagem', 15) + ' Gerenciar</button>' +
         '</div>' +
       '</div>' +
 
-      '<div class="flex items-center gap-1 border-t border-paipe-borda px-5' + (ehInicio() ? ' hidden' : '') + '">' +
+      '<div class="cel-linha-abas flex items-center gap-1 border-t border-paipe-borda px-5' + (ehInicio() ? ' hidden' : '') + '">' +
+        '<div class="cel-abas contents">' +
         abasTopo().map(function (a) {
           return '<div class="aba ' + (E.aba === a.id ? 'aba-ativa' : '') + '" onclick="irPara(\'' + a.id + '\')">' + a.rotulo + '</div>';
         }).join('') +
-        '<div class="ml-auto flex items-center gap-2 py-2">' +
+        '</div>' +
+        '<div class="cel-busca ml-auto flex items-center gap-2 py-2">' + rumiAvisoFiltro() +
           (temBusca() ?
             '<div class="relative">' +
               '<span class="absolute left-2.5 top-2 text-paipe-suave">' + icone('busca', 15) + '</span>' +
@@ -579,6 +679,7 @@ function desenhar() {
   if (E.aba === 'kanban') ligarArrastar();
   if (E.aba === 'pipe') pfLigarArrastar();
   if (E.aba === 'formulario') carregarFormulario();
+  rumiMostrarAbaAtiva();
 }
 
 function paramApp() {
@@ -609,12 +710,6 @@ function conteudo() {
 
 // ------------------------------- navegação ---------------------------------
 
-function irPara(aba) {
-  E.aba = aba;
-  E.menuConta = false;
-  desenhar();
-  carregarAba();
-}
 
 function aoBuscar(v) {
   if (ehModoPipe()) return pfBuscar(v);
@@ -628,23 +723,12 @@ function alternarFiltros() {
   desenhar();
 }
 
-function filtrosAtivos() {
-  var f = {};
-  Object.keys(E.filtros).forEach(function (k) { if (E.filtros[k]) f[k] = E.filtros[k]; });
-  if (E.busca && E.busca.trim()) f.q = E.busca.trim();
-  return f;
-}
 
 function definirFiltro(campo, valor) {
   E.filtros[campo] = valor;
   carregarAba(true);
 }
 
-function limparFiltros() {
-  E.filtros = {};
-  E.busca = '';
-  carregarAba(true);
-}
 
 function barraFiltros() {
   var m = E.meta || {};
@@ -660,7 +744,7 @@ function barraFiltros() {
   };
   var ativos = Object.keys(E.filtros).filter(function (k) { return E.filtros[k] && k !== 'campoData'; }).length;
 
-  return '<div class="flex flex-wrap items-end gap-3 border-t border-paipe-borda bg-slate-50 px-5 py-3">' +
+  return '<div class="cel-filtros flex flex-wrap items-end gap-3 border-t border-paipe-borda bg-slate-50 px-5 py-3">' +
     sel('unidade', 'Unidade', m.unidades) +
     sel('area', 'Área', m.areas) +
     sel('setor', 'Setor', m.setores) +
@@ -690,66 +774,30 @@ function barraFiltros() {
 
 // --------------------------- carregamento por aba --------------------------
 
-function carregarAba(recarregar) {
-  ocupado(true);
-  var p;
-  switch (E.aba) {
-    case 'kanban':
-      p = chamar('api_quadro', filtrosAtivos(), 25).then(function (r) { E.quadro = r; });
-      break;
-    case 'lista':
-      if (recarregar) E.listaPagina = 1;
-      p = chamar('api_lista', filtrosAtivos(), E.listaPagina, 50, E.listaOrdem).then(function (r) { E.lista = r; });
-      break;
-    case 'paineis':
-      p = chamar('api_kpi', filtrosAtivos()).then(function (r) { E.kpi = r; });
-      break;
-    case 'acoes':
-      p = chamar('api_acoes', Object.assign({}, E.acoesFiltro)).then(function (r) { E.acoes = r; });
-      break;
-    case 'relatorios':
-      p = E.relatorioAtual
-        ? chamar('api_relatorio', E.relatorioAtual, filtrosAtivos(), 500).then(function (r) { E.relatorioDados = r; })
-        : chamar('api_relatorios').then(function (r) { E.relatorios = r; });
-      break;
-    case 'alertas':
-      p = chamar('api_notificacoes').then(function (r) { E.notificacoes = r; });
-      break;
-    case 'gerenciar':
-      p = carregarGerenciar();
-      break;
-    case 'pipes':
-    case 'inicio':
-      p = carregarPipes(recarregar, true);
-      break;
-    case 'pipe':
-    case 'pipelista':
-      p = carregarPipes(recarregar);
-      break;
-    default:
-      p = Promise.resolve();
-  }
-  return p.then(function () {
-    ocupado(false);
-    desenhar();
-  }).catch(function (e) {
-    ocupado(false);
-    aviso(e.message, 'erro');
-    desenhar();
-  });
-}
 
 // ------------------------------- inicialização -----------------------------
 
 function iniciar() {
+  var vez = window.RUMI_VEZ;
+  var conta = function () { return typeof tokenAtual === 'function' ? rumiEmailDoToken(tokenAtual()) : ''; };
+  var dono = conta();
+  var saiu = function () {
+    if (vez !== window.RUMI_VEZ) throw new Error('A entrada foi cancelada.');
+    // outra pessoa entrou em outra aba enquanto esta abria: recomeça com a conta certa
+    var agora = conta();
+    if (dono && agora && agora !== dono) { location.reload(); throw new Error('Abrindo de novo.'); }
+  };
   chamar('api_meta')
     .then(function (meta) {
+      saiu();
       E.meta = meta;
       return chamar('api_notificacoes').catch(function () { return []; });
     })
     .then(function (n) {
+      saiu();
       E.notificacoes = n || [];
       window.RUMI_NA_SESSAO = true;
+      window.RUMI_NA_ENTRADA = false;
       desenhar();
       if (typeof rumiReabrirJanela === 'function') rumiReabrirJanela();
       return carregarAba();
@@ -892,34 +940,38 @@ function botaoNovoTopo(u) {
   if (ehModoPipe()) {
     var p = pfPipeAtual();
     if (p && p.somenteLeitura) return '<span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800" title="Este módulo está em ' + esc(rotuloDaSecao('INATIVO')) + '">Só leitura</span>';
-    return p && p.tipo === 'pipe' ? '<button class="botao-primario" onclick="pfNovoCard()">' + icone('mais', 15) + ' Novo card</button>' : '';
+    return p && p.tipo === 'pipe' ? '<button class="botao-primario" onclick="pfNovoCard()">' + icone('mais', 15) + ' <span>Novo<span class="cel-some"> card</span></span></button>' : '';
   }
-  return '<button class="botao-primario" onclick="abrirNovoDesvio()">' + icone('mais', 15) + ' Novo desvio</button>';
+  return '<button class="botao-primario" onclick="abrirNovoDesvio()">' + icone('mais', 15) + ' <span>Novo<span class="cel-some"> desvio</span></span></button>';
 }
 
 // ------------------------------------------------------------ carregamento
 
-function carregarPipes(recarregar, soLista) {
-  var p = (!E.pf.pipes || recarregar)
-    ? chamar('api_pipefyPipes').then(function (r) {
-        E.pf.pipes = r.pipes || [];
-        E.pf.base = r.baseAnexos || '';
-        E.pf.podeCriar = !!r.podeCriar;
-        E.pf.secoes = r.secoes || null;
-        E.pf.podeRenomear = !!r.podeRenomear;
-        if (!E.pf.atual && E.pf.pipes.length) E.pf.atual = E.pf.pipes[0].id;
-      })
-    : Promise.resolve();
-  return p.then(function () {
-    if (soLista) return;
-    if (E.pf.atual && (E.pf.cardsDe !== E.pf.atual || recarregar)) {
-      E.pf.cards = null;
-      return chamar('api_pipefyCards', E.pf.atual).then(function (c) {
-        E.pf.cards = c;
-        E.pf.cardsDe = E.pf.atual;
-      });
-    }
+/*
+ * Lista dos Rumis e, dentro de um deles, os cards. Pede de novo a cada entrada: a
+ * memória do navegador responde na hora e confere em segundo plano se um colega
+ * criou ou moveu algo. O que está na tela só é trocado quando a resposta chega.
+ */
+function carregarPipes(soLista) {
+  var pedirCards = function () {
+    var id = E.pf.atual;
+    if (soLista || !id) return;
+    return chamar('api_pipefyCards', id).then(function (c) {
+      if (E.pf.atual !== id) return;   // a pessoa já abriu outro Rumi
+      E.pf.cards = c;
+      E.pf.cardsDe = id;
+    });
+  };
+  var pipes = chamar('api_pipefyPipes').then(function (r) {
+    E.pf.pipes = r.pipes || [];
+    E.pf.base = r.baseAnexos || '';
+    E.pf.podeCriar = !!r.podeCriar;
+    E.pf.secoes = r.secoes || null;
+    E.pf.podeRenomear = !!r.podeRenomear;
+    if (!E.pf.atual && E.pf.pipes.length) E.pf.atual = E.pf.pipes[0].id;
   });
+  if (!E.pf.atual) return pipes.then(pedirCards);
+  return Promise.all([pipes, pedirCards()]);
 }
 
 /** Abre um pipe a partir do Início (o de Desvios vai para o módulo completo). */
@@ -980,7 +1032,7 @@ function telaInicio() {
       '<div class="flex flex-wrap items-center gap-3">' +
         '<span class="grid h-9 w-9 place-items-center rounded-full bg-rose-100 text-xs font-bold text-rose-700">' + esc(iniciais(u.nome)) + '</span>' +
         '<p class="flex-1 text-[15px]"><b>' + esc(u.nome || 'Olá') + '</b>, que bom ter você no Rumi!</p>' +
-        '<div class="relative"><span class="absolute left-2.5 top-2 text-paipe-suave">' + icone('busca', 15) + '</span>' +
+        '<div class="cel-cheio relative"><span class="absolute left-2.5 top-2 text-paipe-suave">' + icone('busca', 15) + '</span>' +
           '<input id="inicioBusca" value="' + esc(E.inicio.busca) + '" placeholder="Buscar nesta seção" oninput="inicioBuscar(this.value)" ' +
           'class="w-64 rounded-full border border-paipe-borda bg-white py-1.5 pl-8 pr-3 text-sm outline-none focus:border-paipe-azul" /></div>' +
         (E.pf.podeCriar ? '<button class="botao-primario" onclick="abrirNovoRumi()">' + icone('mais', 15) + ' Criar Rumi</button>' : '') +
@@ -1033,7 +1085,7 @@ function pfBarraFiltros() {
   if (!p) return '';
   var fases = p.fases || [];
   var situacoes = p.tipo === 'database' ? ['Ativo', 'Finalizado'] : ['Em andamento', 'Atrasado', 'Finalizado'];
-  return '<div class="flex flex-wrap items-end gap-3 border-t border-paipe-borda bg-slate-50 px-5 py-3">' +
+  return '<div class="cel-filtros flex flex-wrap items-end gap-3 border-t border-paipe-borda bg-slate-50 px-5 py-3">' +
     (fases.length > 1 ? '<div><label class="rotulo">Fase</label><select class="campo w-52 py-1.5" onchange="pfFiltro(\'fase\', this.value)">' +
       '<option value="">Todas</option>' + fases.map(function (f) {
         return '<option value="' + esc(f.nome) + '"' + (E.pf.fase === f.nome ? ' selected' : '') + '>' + esc(f.nome) + ' (' + f.qtd + ')</option>';
@@ -1049,7 +1101,7 @@ function pfBarraFiltros() {
 
 function pfVisao(v) { irPara(v === 'tabela' ? 'pipelista' : 'pipe'); }
 function pfFiltro(campo, valor) { E.pf[campo] = valor; E.pf.pagina = 1; E.pf.porFase = {}; desenhar(); }
-function pfLimpar() { E.pf.fase = ''; E.pf.situacao = ''; E.pf.resp = ''; E.pf.busca = ''; E.pf.pagina = 1; desenhar(); }
+function pfLimpar() { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); E.pf.fase = ''; E.pf.situacao = ''; E.pf.resp = ''; E.pf.busca = ''; E.pf.pagina = 1; desenhar(); }
 
 function pfAtualizarResultados() {
   var alvo = el('pfResultados');
@@ -1067,11 +1119,14 @@ function pfBuscar(v) {
 function pfResultados() {
   var p = pfPipeAtual();
   if (!p) return '';
+  if (!E.pf.cards && E.erroAba) return rumiNaoCarregou();
   if (!E.pf.cards) return '<div class="p-10 text-center text-sm text-paipe-suave">Carregando os cards…</div>';
   var lista = pfFiltrados();
   var total = (E.pf.cards || []).length;
   var resumo = lista.length === total ? '' : '<p class="px-5 pt-3 text-xs text-paipe-suave">' +
     Number(lista.length).toLocaleString('pt-BR') + ' de ' + Number(total).toLocaleString('pt-BR') + ' com os filtros</p>';
+  if (!total && E.pf.visao !== 'tabela') return pfQuadro([], p);
+  if (!total) return '<div class="p-10 text-center text-sm text-paipe-suave">Este Rumi ainda não tem cards.</div>';
   if (!lista.length) return resumo + '<div class="p-10 text-center text-sm text-paipe-suave">Nada encontrado com esses filtros.</div>';
   if (E.pf.visao === 'tabela') return resumo + pfTabela(lista, p);
   return resumo + pfQuadro(lista, p);
@@ -1104,7 +1159,7 @@ function pfQuadro(lista, p) {
     return '<section class="flex w-[310px] shrink-0 flex-col rounded-lg border border-paipe-borda bg-slate-50/70" data-pffase="' + esc(nome) + '">' +
       '<header class="rounded-t-lg border-b border-paipe-borda bg-white px-3 py-2" style="border-top:3px solid ' + esc(cor) + '">' +
         '<div class="flex items-center gap-2">' +
-          '<span class="whitespace-nowrap rounded px-1.5 py-0.5 text-[13px] font-semibold" style="background:' + esc(corClara(cor)) + ';color:' + esc(cor) + '">' + esc(nome) + '</span>' +
+          '<span class="whitespace-nowrap rounded px-1.5 py-0.5 text-[13px] font-semibold" style="background:' + esc(corClara(cor)) + ';color:' + esc(corLetra(cor)) + '">' + esc(nome) + '</span>' +
           '<span class="text-[13px] font-semibold text-slate-600">' + cards.length + '</span>' +
           (atrasados ? '<span class="ml-auto inline-flex items-center gap-1 text-[12px] font-semibold text-amber-600" title="' + atrasados + ' atrasado(s)">' + icone('relogio', 13) + ' ' + atrasados + '</span>' : '') +
           (i === 0 && podeEditar && p.tipo === 'pipe' ? '<button class="' + (atrasados ? '' : 'ml-auto ') + 'rounded p-0.5 text-paipe-suave hover:bg-slate-100" title="Novo card" onclick="pfNovoCard()">' + icone('mais', 15) + '</button>' : '') +
@@ -1113,7 +1168,7 @@ function pfQuadro(lista, p) {
       '<div class="rolagem flex max-h-[calc(100vh-250px)] flex-col gap-2 overflow-y-auto p-2" data-pfcoluna="' + esc(nome) + '">' +
         (cards.length ? cards.slice(0, limite).map(function (c) { return pfCardHtml(c, final, podeEditar); }).join('') :
           '<p class="px-2 py-6 text-center text-xs text-paipe-suave">' + (i === 0 ? 'Aqui chegam os cards criados para este Rumi.' : 'Nenhum card nesta fase.') + '</p>') +
-        (cards.length > limite ? '<button class="botao justify-center" onclick="pfMais(\'' + esc(nome).replace(/'/g, '&#39;') + '\')">Carregar mais (' + (cards.length - limite) + ' restantes)</button>' : '') +
+        (cards.length > limite ? '<button class="botao justify-center" onclick="pfMais(' + rumiArg(nome) + ')">Carregar mais (' + (cards.length - limite) + ' restantes)</button>' : '') +
       '</div></section>';
   }).join('') + '</div>';
 }
@@ -1187,7 +1242,12 @@ function pfCardHtml(c, final, podeEditar) {
   var t = c.totais || {};
   var un = pfEtiquetaUnidade(c);
   var etq = String(c.etiquetas || '').split('|').map(function (s) { return s.trim(); }).filter(String);
-  var linhas = String(c.resumo || '').split(' · ').filter(function (s) { return s && s !== c.titulo; }).slice(0, 2);
+  var unidade = pfUnidade(c);
+  var linhas = String(c.resumo || '').split(' · ').filter(function (s) {
+    if (s === unidade || etq.indexOf(s) >= 0) return false;   // já está na etiqueta
+    // Sim, Não e códigos soltos, sem o nome do campo, não dizem nada no quadro
+    return s && s !== c.titulo && !/^(sim|não|\d{6,})$/i.test(s.trim());
+  }).slice(0, 2);
   var atrasado = c.situacao === 'Atrasado';
   return '<article class="card-desvio' + (final ? ' opacity-60' : '') + '" ' + (podeEditar ? 'draggable="true" ' : '') +
     'data-pfcodigo="' + esc(c.codigo) + '" onmouseenter="pfAquecer(\'' + esc(c.codigo) + '\')" onmouseleave="pfAquecer(\'\')" ' +
@@ -1248,7 +1308,7 @@ function pfMoverCard(cod, destino) {
       (E.pf.cards || []).forEach(function (c) {
         if (c.codigo === cod) {
           c.fase = destino;
-          c.situacao = p && pfFaseFinal(p, destino) ? 'Finalizado' : (c.situacao === 'Finalizado' ? 'Em andamento' : c.situacao);
+          c.situacao = rumiSituacaoAoMover(c, destino, p && pfFaseFinal(p, destino));
         }
       });
       aviso('Card movido para ' + destino + '.');
@@ -1272,7 +1332,7 @@ function pfTabela(lista, p) {
         '<td class="whitespace-nowrap font-mono text-xs">' + esc(c.codigo) + '</td>' +
         '<td class="font-medium">' + esc(c.titulo || '(sem título)') + '</td>' +
         (temUnidade ? '<td class="whitespace-nowrap">' + pfEtiquetaUnidade(c) + '</td>' : '') +
-        (p.tipo === 'pipe' ? '<td class="whitespace-nowrap"><span class="rounded px-1.5 py-0.5 text-xs font-semibold" style="background:' + esc(corClara(pfCorFase(p, c.fase))) + ';color:' + esc(pfCorFase(p, c.fase)) + '">' + esc(c.fase) + '</span></td>' : '') +
+        (p.tipo === 'pipe' ? '<td class="whitespace-nowrap"><span class="rounded px-1.5 py-0.5 text-xs font-semibold" style="background:' + esc(corClara(pfCorFase(p, c.fase))) + ';color:' + esc(corLetra(pfCorFase(p, c.fase))) + '">' + esc(c.fase) + '</span></td>' : '') +
         '<td>' + pfSelo(c.situacao) + '</td>' +
         '<td>' + (c.responsaveis ? pfAvatares(c.responsaveis, 22) + ' <span class="text-xs">' + esc(c.responsaveis) + '</span>' : '') + '</td>' +
         '<td class="whitespace-nowrap text-xs tabular-nums">' + dataCurta(c.criadoEm) + '</td>' +
@@ -1304,7 +1364,7 @@ function pfNovoCard() {
       ocupado(false);
       aviso('Card criado.');
       // o card novo já abre pronto para preencher os campos
-      return carregarPipes(true).then(function () { desenhar(); abrirCardPipefy(r.codigo, true); });
+      return carregarPipes().then(function () { desenhar(); abrirCardPipefy(r.codigo, true); });
     })
     .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
 }
@@ -1320,13 +1380,41 @@ function pfNovoCard() {
 function rumiJanela(esq, meio, dir, fechar) {
   // só fecha ao clicar no fundo escuro se o clique COMEÇOU no fundo: selecionar um
   // texto e soltar o mouse fora da janela não pode fechar o card
-  return '<div class="fixed inset-0 z-50 flex items-center justify-center p-3 md:p-6" style="background:rgba(15,23,42,.45)" ' +
+  return '<div class="cel-fundo fixed inset-0 z-50 flex items-center justify-center p-3 md:p-6" style="background:rgba(15,23,42,.45)" ' +
     'onmousedown="this._md=(event.target===this)" onclick="if(event.target===this&&this._md)rumiFecharJanela(\'' + fechar + '\')">' +
-    '<div class="flex h-full max-h-[94vh] w-full max-w-[1320px] flex-col overflow-hidden rounded-xl bg-white shadow-2xl lg:flex-row">' +
+    '<div class="cel-janela rolagem flex h-full max-h-[94vh] w-full max-w-[1320px] flex-col overflow-hidden rounded-xl bg-white shadow-2xl lg:flex-row">' +
+      rumiBarraCelular(fechar) +
       '<div class="rolagem min-w-0 overflow-y-auto lg:flex-[1.2]">' + esq + '</div>' +
       (meio ? '<div class="rolagem min-w-0 overflow-y-auto border-t border-paipe-borda bg-slate-50 lg:flex-1 lg:border-l lg:border-t-0">' + meio + '</div>' : '') +
-      '<div class="rolagem shrink-0 overflow-y-auto border-t border-paipe-borda bg-white lg:w-[260px] lg:border-l lg:border-t-0">' + dir + '</div>' +
+      '<div id="celAcoes" class="rolagem shrink-0 overflow-y-auto border-t border-paipe-borda bg-white lg:w-[260px] lg:border-l lg:border-t-0">' + dir + '</div>' +
     '</div></div>';
+}
+
+/**
+ * Barra que fica presa no alto do card, só no celular (celular.css): lá as três
+ * colunas viram uma, e o fechar e o salvar ficariam no fim da rolagem.
+ */
+function rumiBarraCelular(fechar) {
+  var editandoCard = fechar === 'fecharCardPipefy' && E.pfCard && E.pfCard.dados && E.pfCard.editando;
+  var editandoDesvio = fechar === 'fecharCard' && E.detalhe && E.editando;
+  var pronto = fechar === 'fecharCardPipefy' ? !!(E.pfCard && E.pfCard.dados) : !!E.detalhe;
+  return '<div class="cel-fixa hidden">' +
+    '<button class="botao" onclick="rumiFecharJanela(\'' + fechar + '\')">' + icone('fechar', 16) + ' Fechar</button>' +
+    '<span style="flex:1"></span>' +
+    (editandoCard ? '<button class="botao-primario" onclick="pfSalvar()">Salvar</button>' :
+      editandoDesvio ? '<button class="botao-primario" onclick="salvarDesvio()">Salvar</button>' :
+      pronto ? '<button class="botao" onclick="document.getElementById(\'celAcoes\').scrollIntoView({ behavior: \'smooth\' })">Ações do card</button>' : '') +
+  '</div>';
+}
+
+/** Celular: abas e menu do Gerenciar rolam de lado; o item aberto precisa aparecer depois de redesenhar a tela. */
+function rumiMostrarAbaAtiva() {
+  [['.cel-abas', '.aba-ativa'], ['.cel-gerenciar > nav', '.bg-slate-100']].forEach(function (x) {
+    var linha = document.querySelector('#raiz ' + x[0]);
+    var ativa = linha && linha.querySelector(x[1]);
+    if (!ativa || linha.scrollWidth <= linha.clientWidth) return;
+    linha.scrollLeft = ativa.offsetLeft - linha.offsetLeft - (linha.clientWidth - ativa.offsetWidth) / 2;
+  });
 }
 
 function rumiJanelaCarregando(fechar) {
@@ -1343,10 +1431,10 @@ function rumiBotoesMover(fases, atual, acao, permitidas) {
     var frente = f.ordem > ordemAtual;
     var ok = !permitidas || permitidas[f.nome];
     var cor = f.cor || '#64748b';
-    var clique = ok ? ' onclick="' + acao + '(\'' + esc(f.nome).replace(/'/g, '&#39;') + '\')"' : ' disabled title="Seu perfil não pode executar esta transição"';
+    var clique = ok ? ' onclick="' + acao + '(' + rumiArg(f.nome) + ')"' : ' disabled title="Seu perfil não pode executar esta transição"';
     return frente
       ? '<button class="flex items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-[13px] font-semibold transition hover:brightness-95 disabled:opacity-50" ' +
-          'style="background:' + esc(corClara(cor)) + ';color:' + esc(cor) + '"' + clique + '><span>' + esc(f.nome) + '</span>' + icone('seta', 14) + '</button>'
+          'style="background:' + esc(corClara(cor)) + ';color:' + esc(corLetra(cor)) + '"' + clique + '><span>' + esc(f.nome) + '</span>' + icone('seta', 14) + '</button>'
       : '<button class="flex items-center gap-2 rounded-md border border-paipe-borda bg-white px-3 py-2 text-left text-[13px] text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"' + clique + '>' +
           '<span style="display:inline-block;transform:rotate(180deg)">' + icone('seta', 14) + '</span><span>' + esc(f.nome) + '</span></button>';
   }).join('') + '</div>';
@@ -1354,8 +1442,9 @@ function rumiBotoesMover(fases, atual, acao, permitidas) {
 
 var PF_ABAS_CARD = [['campos', 'Formulário inicial'], ['anexos', 'Anexos'], ['comentarios', 'Comentários'], ['emails', 'E-mail'], ['historico', 'Atividades'], ['conexoes', 'Conexões']];
 
-function abrirCardPipefy(codigo, editar) {
+function abrirCardPipefy(codigo, editar, aoFalhar) {
   if (window.event) window.event.stopPropagation();
+  rumiGuardarTextos();
   E.pfCard = { codigo: String(codigo), dados: null, aba: 'campos', editando: false, rascunho: {} };
   desenharCardPipefy();
   chamar('api_pipefyCard', String(codigo))
@@ -1365,19 +1454,24 @@ function abrirCardPipefy(codigo, editar) {
       if (editar === true && d.podeEditar) E.pfCard.editando = true;
       desenharCardPipefy();
     })
-    .catch(function (e) { aviso(e.message, 'erro'); fecharCardPipefy(); });
+    .catch(function (e) {
+      aviso(e.message, 'erro');
+      if (!E.pfCard || E.pfCard.codigo !== String(codigo)) return;   // a pessoa já abriu outro
+      if (typeof aoFalhar === 'function') aoFalhar(); else fecharCardPipefy();
+    });
 }
 
 function fecharCardPipefy(recarregar) {
+  if (E.pfCard) delete E.textos['P' + E.pfCard.codigo];
   E.pfCard = null;
   el('camada').innerHTML = '';
   if (E.cardAberto && typeof desenharDetalhe === 'function') { desenharDetalhe(); return; }
-  if (ehModoPipe() && (recarregar || E.pf.cardsDe === null)) carregarPipes(true).then(desenhar);
+  if (ehModoPipe() && (recarregar || E.pf.cardsDe === null)) carregarAba();
 }
 
 function pfIrAba(a) { E.pfCard.aba = a; desenharCardPipefy(); }
 
-function desenharCardPipefy() {
+function rumiDesenharCard() {
   var st = E.pfCard;
   if (!st) return;
   var d = st.dados;
@@ -1423,7 +1517,7 @@ function desenharCardPipefy() {
   // ---- meio: fase atual
   var meio = '<div class="sticky top-0 z-10 flex items-center gap-2 border-b border-paipe-borda bg-slate-50 px-5 py-4">' +
       '<span class="text-sm font-semibold">Fase atual</span>' +
-      '<span class="rounded px-1.5 py-0.5 text-[13px] font-semibold" style="background:' + esc(corClara(fase.cor || '#64748b')) + ';color:' + esc(fase.cor || '#64748b') + '">' + esc(c.fase) + '</span>' +
+      '<span class="rounded px-1.5 py-0.5 text-[13px] font-semibold" style="background:' + esc(corClara(fase.cor || '#64748b')) + ';color:' + esc(corLetra(fase.cor || '#64748b')) + '">' + esc(c.fase) + '</span>' +
     '</div><div class="flex flex-col gap-4 p-5">' +
       pfAbaCampos(d, function (f) { return f === c.fase; }, false, '<p class="text-sm text-paipe-suave">Esta fase não tem campos próprios.' +
         (d.podeEditar ? ' Use <b>Editar campos</b> para preencher os campos do card.' : '') + '</p>', true) +
@@ -1465,27 +1559,31 @@ function pfEditar(ligar) { E.pfCard.editando = ligar; if (!ligar) E.pfCard.rascu
 
 function pfSalvar() {
   var st = E.pfCard;
+  if (rumiDataIncompleta(el('camada'))) return;
   if (!Object.keys(st.rascunho).length) { pfEditar(false); return; }
+  var enviados = Object.assign({}, st.rascunho);
   ocupado(true);
-  chamar('api_pipefySalvarCampos', st.dados.card.codigo, st.rascunho)
+  chamar('api_pipefySalvarCampos', st.codigo, enviados)
     .then(function () {
       ocupado(false);
-      aviso('Alterações salvas.');
+      aviso('Alterações salvas.', 'ok');
       E.pf.cardsDe = null; // força recarregar o quadro ao fechar: título e etiqueta de Unidade podem ter mudado
-      abrirCardPipefy(st.dados.card.codigo);
+      if (E.pfCard !== st) return;
+      if (!rumiTirarEnviados(st.rascunho, enviados)) { st.editando = false; st.aba = 'campos'; }
+      return rumiRecarregarCardAberto();
     })
     .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
 }
 
 function pfMover(fase) {
-  var cod = E.pfCard.dados.card.codigo;
+  var st = E.pfCard;
   ocupado(true);
-  chamar('api_pipefyMover', cod, fase)
+  chamar('api_pipefyMover', st.codigo, fase)
     .then(function () {
       ocupado(false);
-      aviso('Card movido para ' + fase + '.');
+      aviso('Card movido para ' + fase + '.', 'ok');
       E.pf.cardsDe = null; // força recarregar o quadro ao fechar
-      abrirCardPipefy(cod);
+      if (E.pfCard === st) return rumiRecarregarCardAberto();
     })
     .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
 }
@@ -1508,31 +1606,6 @@ function pfValorHtml(f) {
   return '<span class="whitespace-pre-line break-words">' + esc(v) + '</span>';
 }
 
-function pfEditorCampo(def, valor) {
-  var id = def.campoId;
-  var atual = pfValorRascunho(id, valor);
-  var opcoes = (def.opcoes || []).filter(function (o) { return typeof o === 'string' && o; });
-  var on = 'pfRascunho(\'' + esc(id) + '\', this.value)';
-  if (def.tipo === 'attachment' || def.tipo === 'connector' || def.tipo === 'assignee_select' || def.tipo === 'label_select') {
-    return '<p class="text-xs text-paipe-suave">' + (valor ? esc(valor) : '—') + ' <i>(não editável aqui)</i></p>';
-  }
-  if (opcoes.length && ['select', 'radio_horizontal', 'radio_vertical'].indexOf(def.tipo) >= 0) {
-    return '<select class="campo" onchange="' + on + '"><option value=""></option>' + opcoes.map(function (o) {
-      return '<option' + (o === atual ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>';
-  }
-  if (def.tipo === 'long_text' || String(atual).length > 80) {
-    return '<textarea class="campo" rows="4" oninput="' + on + '">' + esc(atual) + '</textarea>';
-  }
-  // calendário e teclado numérico só quando o valor guardado já está nesse formato
-  // (os cards que vieram do Pipefy trazem datas e números escritos de vários jeitos)
-  if (def.tipo === 'date' && (!atual || /^\d{4}-\d\d-\d\d$/.test(atual))) {
-    return '<input class="campo" type="date" value="' + esc(atual) + '" oninput="' + on + '" />';
-  }
-  if (def.tipo === 'number' && (!atual || /^-?\d+([.,]\d+)?$/.test(atual))) {
-    return '<input class="campo" inputmode="decimal" value="' + esc(atual) + '" oninput="' + on + '" />';
-  }
-  return '<input class="campo" value="' + esc(atual) + '" oninput="' + on + '" />';
-}
 
 /**
  * Campos do card agrupados por fase. `filtroFase(nomeDaFase)` escolhe quais
@@ -1580,7 +1653,7 @@ function pfAbaCampos(d, filtroFase, incluirOutros, msgVazio, mostrarVazios) {
       g.itens.map(function (it) {
         var longo = it.f && String(it.f.valor || '').length > 120;
         return '<div class="' + (longo || st.editando && it.def.tipo === 'long_text' ? 'md:col-span-2' : '') + '">' +
-          '<dt class="rotulo">' + esc(it.def.rotulo) + (it.f && it.f.origem === 'APP' ? ' <span class="normal-case text-violet-600">· editado no Rumi</span>' : '') + '</dt>' +
+          '<dt class="rotulo">' + esc(it.def.rotulo) + (it.f && it.f.origem === 'APP' && d.card.origem === 'PIPEFY' ? ' <span class="normal-case text-violet-600">· editado no Rumi</span>' : '') + '</dt>' +
           '<dd class="text-sm">' + (st.editando ? pfEditorCampo(it.def, it.f ? it.f.valor : '')
             : (it.f ? pfValorHtml(it.f) : '<span class="text-paipe-suave">—</span>')) + '</dd></div>';
       }).join('') + '</dl></section>';
@@ -1599,17 +1672,20 @@ function pfAbaComentarios(d) {
 }
 
 function pfComentar() {
-  var t = (el('pfNovoComentario').value || '').trim();
-  if (!t) return;
-  var cod = E.pfCard.dados.card.codigo;
+  var st = E.pfCard, caixa = el('pfNovoComentario');
+  var enviado = caixa.value;
+  if (!enviado.trim()) return;
   ocupado(true);
-  chamar('api_pipefyComentar', cod, t)
-    .then(function () { ocupado(false); E.pfCard.aba = 'comentarios'; abrirCardPipefyNaAba(cod, 'comentarios'); })
+  chamar('api_pipefyComentar', st.codigo, enviado.trim())
+    .then(function () {
+      ocupado(false);
+      aviso('Comentário registrado.', 'ok');
+      E.pf.cardsDe = null; // o contador de comentários do quadro mudou
+      if (E.pfCard !== st) return;
+      rumiLimparComentario('P' + st.codigo, 'pfNovoComentario', enviado);
+      return rumiRecarregarCardAberto();
+    })
     .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
-}
-
-function abrirCardPipefyNaAba(cod, aba) {
-  chamar('api_pipefyCard', cod).then(function (d) { E.pfCard = { codigo: cod, dados: d, aba: aba, editando: false, rascunho: {} }; desenharCardPipefy(); });
 }
 
 function pfAvisoBase(base) {
@@ -1713,7 +1789,7 @@ function pfAbaAnexos(anexos, base, pasta, opc) {
       return '<p class="mb-1 mt-3 text-xs font-semibold uppercase tracking-wide text-paipe-suave">' + esc(g) + '</p><ul class="space-y-1.5">' +
         grupos[g].map(function (a) {
           return '<li class="flex flex-wrap items-center gap-2 rounded-md bg-slate-50 px-3 py-2 text-sm">' + icone('anexo', 14) +
-            '<span class="min-w-[9rem] flex-1"><span class="block truncate" title="' + esc(a.nome) + '">' + esc(a.nome) + '</span>' +
+            '<span class="min-w-[9rem] flex-1"><span class="cel-nome-anexo" title="' + esc(a.nome) + '">' + esc(a.nome) + '</span>' +
               (a.noRumi ? '<span class="block truncate text-[11px] text-paipe-suave">' + esc(a.origem) + (a.criadoEm ? ' · ' + dataHora(a.criadoEm) : '') + '</span>' : '') + '</span>' +
             '<span class="text-xs tabular-nums text-paipe-suave">' + pfTamanho(a.tamanho) + '</span>' +
             (a.noRumi ? (rumiTipoVer(a.nome) ? '<button class="botao px-2 py-1" onclick="pfVerArquivo(\'' + esc(a.id) + '\')">' + icone('olho', 13) + ' visualizar</button>' : '') +
@@ -1742,14 +1818,6 @@ function rumiLerArquivo(arquivo) {
 /* Não usa as recargas comuns (que zeram a edição): quem estava preenchendo campos
    ou escrevendo um comentário e anexou um arquivo no meio não perde o que digitou. */
 function rumiRecarregarCardAberto() {
-  var guardados = {};
-  ['pfNovoComentario', 'novoComentario'].forEach(function (id) {
-    var t = document.getElementById(id);
-    if (t && t.value) guardados[id] = t.value;
-  });
-  var devolver = function () {
-    Object.keys(guardados).forEach(function (id) { var t = document.getElementById(id); if (t) t.value = guardados[id]; });
-  };
   var falhou = function (e) { aviso(e.message, 'erro'); };
   if (E.pfCard) {
     var cod = E.pfCard.codigo;
@@ -1757,21 +1825,9 @@ function rumiRecarregarCardAberto() {
       if (!E.pfCard || E.pfCard.codigo !== cod) return;
       E.pfCard.dados = d;
       rumiMantendoRolagem(desenharCardPipefy);
-      devolver();
     }).catch(falhou);
   }
-  if (E.cardAberto) {
-    var aberto = E.cardAberto;
-    return chamar('api_desvio', aberto).then(function (d) {
-      if (E.cardAberto !== aberto) return;
-      E.detalhe = d;
-      // com uma ação sendo escrita, a tela não é redesenhada: o anexo aparece na próxima abertura
-      var editor = document.getElementById('editorAcao');
-      if (editor && editor.innerHTML) return;
-      rumiMantendoRolagem(desenharDetalhe);
-      devolver();
-    }).catch(falhou);
-  }
+  if (E.cardAberto) return recarregarDetalhe().catch(falhou);
 }
 
 /** Envia os arquivos escolhidos, um de cada vez. */
@@ -1831,7 +1887,7 @@ function rumiUrlVer(url) {
    final do nome, e não do que o servidor informa: página (html) e desenho com
    código (svg) ficam de fora de propósito, porque abririam com acesso ao Rumi. */
 var RUMI_TIPOS_VER = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif',
-  webp: 'image/webp', bmp: 'image/bmp', txt: 'text/plain' };
+  webp: 'image/webp', bmp: 'image/bmp', txt: 'text/plain;charset=utf-8' };
 
 function rumiTipoVer(nome) {
   var m = String(nome || '').toLowerCase().match(/\.([a-z0-9]+)$/);
@@ -1862,7 +1918,8 @@ function pfVerArquivo(id) {
       ocupado(false);
       var tipo = rumiTipoVer(r.nome);
       if (!tipo) { fechar(); aviso('Este tipo de arquivo não abre na tela. Use o botão baixar.', 'erro'); return; }
-      var url = URL.createObjectURL(new Blob([rumiBytes(r.base64)], { type: tipo }));
+      var bytes = rumiBytes(r.base64);
+      var url = URL.createObjectURL(new Blob([bytes], { type: rumiTipoDoTexto(tipo, bytes) }));
       if (!aba || aba.closed) {
         URL.revokeObjectURL(url);
         aviso('O navegador não deixou abrir a aba nova. Libere os pop-ups para o Rumi ou use o botão baixar.', 'erro');
@@ -1902,10 +1959,13 @@ function pfAbaHistorico(d) {
   return '<section class="painel p-4"><h3 class="mb-3 text-sm font-semibold">Histórico de fases</h3><ol class="relative border-l border-paipe-borda pl-5">' +
     d.historico.map(function (h) {
       var f = d.fases.filter(function (x) { return x.nome === h.fase; })[0] || { cor: '#64748b' };
+      // ainda nesta fase: conta até agora (o número gravado parou no dia da exportação)
+      var dias = h.duracaoDias;
+      if (!h.saidaEm && h.fase === d.card.fase && paraData(h.entradaEm)) dias = (Date.now() - paraData(h.entradaEm).getTime()) / 86400000;
       return '<li class="relative mb-5"><span class="absolute -left-[27px] mt-1.5 h-3.5 w-3.5 rounded-full border-2 border-white" style="background:' + esc(f.cor) + '"></span>' +
-        '<p class="text-sm font-semibold">' + esc(h.fase) + '</p>' +
+        '<p class="text-sm font-semibold">' + esc(rumiNomeFase(h.fase)) + '</p>' +
         '<p class="text-xs text-paipe-suave">Entrou em ' + dataHora(h.entradaEm) + (h.saidaEm ? ' · saiu em ' + dataHora(h.saidaEm) : ' · permanece nesta fase') +
-          (h.duracaoDias !== null && h.duracaoDias !== undefined ? ' · ' + num(h.duracaoDias, 1) + ' dia(s)' : '') + '</p>' +
+          (dias !== null && dias !== undefined ? ' · ' + num(dias, 1) + ' dia(s)' : '') + '</p>' +
         '<p class="text-[11px] text-paipe-suave">' + (h.origem === 'APP' ? 'Movido no Rumi' + (h.movidoPor ? ' por ' + esc(h.movidoPor) : '') : 'Registro do Pipefy') + '</p></li>';
     }).join('') + '</ol></section>';
 }
@@ -1916,7 +1976,7 @@ function pfAbaConexoes(d) {
     return '<section class="painel p-4"><h3 class="mb-2 text-sm font-semibold">' + esc(x.nome) + ' <span class="font-normal text-paipe-suave">· ' +
       (x.tipo === 'filho' ? 'cards conectados' : 'conectado a') + (x.pipe ? ' em ' + esc(x.pipe) : '') + '</span></h3>' +
       (x.cards.length ? '<ul class="space-y-1.5">' + x.cards.map(function (c) {
-        return '<li><button class="w-full rounded-md bg-slate-50 px-3 py-2 text-left text-sm hover:bg-slate-100" onclick="abrirCardPipefy(\'' + esc(c.id) + '\')">' +
+        return '<li><button class="w-full rounded-md bg-slate-50 px-3 py-2 text-left text-sm hover:bg-slate-100" onclick="pfAbrirConexao(' + rumiArg(c.id) + ')">' +
           '<span class="font-mono text-xs text-paipe-suave">#' + esc(c.id) + '</span> ' + esc(c.titulo) + '</button></li>';
       }).join('') + '</ul>' : '<p class="text-xs text-paipe-suave">Sem cards.</p>') + '</section>';
   }).join('');
@@ -2012,7 +2072,7 @@ function conteudoAbaDesvio(aba, d) {
   }
 }
 
-function desenharDetalhe() {
+function rumiDesenharDesvio() {
   if (!E.cardAberto) { el('camada').innerHTML = ''; return; }
   var d = E.detalhe;
   if (!d) { el('camada').innerHTML = rumiJanelaCarregando('fecharCard'); return; }
@@ -2035,7 +2095,7 @@ function desenharDetalhe() {
         }).join('') +
         (c.origem === 'PIPEFY' ? '<span class="pilula bg-slate-100 text-slate-500" title="Registro migrado do Pipefy">migrado</span>' : '') +
       '</div>' +
-      '<h2 class="text-xl font-semibold leading-tight">#' + esc(c.codigo) + ' — ' + esc(c.titulo) + '</h2>' +
+      '<h2 class="text-xl font-semibold leading-tight">' + esc(rumiTituloDesvio(c.codigo, c.titulo, ' — ')) + '</h2>' +
       '<div class="mt-2 flex flex-wrap items-center gap-3 text-xs text-paipe-suave">' +
         (c.responsaveis ? pfAvatares(c.responsaveis, 24) : '') +
         (c.vencimentoFase ? '<span class="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-600">' + icone('calendario', 12) + ' ' + esc(seloVencimento(c.vencimentoFase)) + '</span>' : '') +
@@ -2061,7 +2121,7 @@ function desenharDetalhe() {
   // ---- meio: fase atual
   var meio = '<div class="sticky top-0 z-10 flex items-center gap-2 border-b border-paipe-borda bg-slate-50 px-5 py-4">' +
       '<span class="text-sm font-semibold">Fase atual</span>' +
-      '<span class="rounded px-1.5 py-0.5 text-[13px] font-semibold" style="background:' + esc(corClara(fase.cor)) + ';color:' + esc(fase.cor) + '">' + esc(c.fase) + '</span>' +
+      '<span class="rounded px-1.5 py-0.5 text-[13px] font-semibold" style="background:' + esc(corClara(fase.cor)) + ';color:' + esc(corLetra(fase.cor)) + '">' + esc(c.fase) + '</span>' +
       (fase.slaDias ? '<span class="ml-auto text-[11px] text-paipe-suave">SLA ' + fase.slaDias + ' dia(s)</span>' : '') +
     '</div><div class="flex flex-col gap-4 p-5">' +
       (noMeio.length ? noMeio.map(function (a) { return conteudoAbaDesvio(a, d); }).join('')
@@ -2117,7 +2177,8 @@ function rumiFormAlterado(raiz) {
 function rumiAlteracoesPendentes() {
   if (E.novoRumi && (String(E.novoRumi.nome || '').trim() || E.novoRumi.campos.some(function (c) { return String(c.rotulo || '').trim(); }))) return true;
   if (E.pfCard && E.pfCard.editando && Object.keys(E.pfCard.rascunho || {}).length) return true;
-  if (E.cardAberto && !E.pfCard && E.editando && Object.keys(E.rascunho || {}).length) return true;
+  if (E.cardAberto && E.editando && Object.keys(E.rascunho || {}).length) return true;
+  if (rumiTextoPendente()) return true;
   return rumiFormAlterado(document.getElementById('camada'));
 }
 
@@ -2132,6 +2193,7 @@ function rumiFecharJanela(nome) {
 
 /** Tecla Esc: fecha a janela de cima, uma de cada vez, sem perder digitação. */
 function rumiEsc() {
+  if (window.RUMI_NA_ENTRADA) return;
   if (E.novoRumi) { rumiFecharJanela('fecharNovoRumi'); return; }
   if (E.pfCard) { rumiFecharJanela('fecharCardPipefy'); return; }
   if (E.cardAberto) { rumiFecharJanela('fecharCard'); return; }
@@ -2162,10 +2224,14 @@ function rumiRestaurarJanela() {
     E.pf.pipes = null; E.pf.cards = null; E.pf.cardsDe = null; E.pf.atual = null; E.pf.podeCriar = false;
     E.modulos = null; E.lixeira = null; E.usuarios = null; E.novoRumi = null;
     E.inicio.aba = 'ativos'; E.inicio.busca = '';
+    rumiEsquecerTextos();
     return;
   }
   var c = document.getElementById('camada');
   if (!c || c.innerHTML) return;
+  var novo = E.novoDesvioGuardado;
+  E.novoDesvioGuardado = null;
+  if (novo) { rumiDevolverNovoDesvio(novo); aviso('Você entrou de novo. O novo desvio voltou como estava; confira e salve.'); return; }
   if (E.pfCard && E.pfCard.dados) { desenharCardPipefy(); aviso('Você entrou de novo. O card voltou como estava; confira e salve.'); }
   else if (E.cardAberto && E.detalhe) { desenharDetalhe(); aviso('Você entrou de novo. O desvio voltou como estava; confira e salve.'); }
 }
@@ -2270,6 +2336,7 @@ window.addEventListener('hashchange', function () {
 if (typeof mostrarLogin === 'function') {
   var rumiMostrarLoginBase = mostrarLogin;
   mostrarLogin = function (mensagem) {
+    rumiGuardarAntesDeSair();
     rumiMostrarLoginBase(mensagem || (rumiLinkPendente ? 'Entre com a sua conta para abrir o card do link que você recebeu.' : ''));
   };
 }
@@ -2455,7 +2522,7 @@ function desenharNovoRumi() {
   el('camada').innerHTML =
     '<div class="fixed inset-0 z-50 flex items-center justify-center p-3 md:p-6" style="background:rgba(15,23,42,.45)" ' +
       'onmousedown="this._md=(event.target===this)" onclick="if(event.target===this&&this._md)rumiFecharJanela(\'fecharNovoRumi\')">' +
-    '<div class="flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl">' +
+    '<div class="cel-criar flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl">' +
       '<header class="flex items-center border-b border-paipe-borda px-6 py-4"><h2 class="text-lg font-semibold">Criar Rumi</h2>' +
         '<button class="ml-auto rounded p-1.5 hover:bg-slate-100" title="Fechar (Esc)" onclick="rumiFecharJanela(\'fecharNovoRumi\')">' + icone('fechar', 18) + '</button></header>' +
       '<div id="nrCorpo" class="rolagem flex-1 overflow-y-auto p-6">' +
@@ -2559,7 +2626,12 @@ function pfExcluirCard() {
       'Fica registrado quem excluiu, e um administrador consegue restaurar.')) return;
   ocupado(true);
   chamar('api_pipefyExcluirCard', c.codigo)
-    .then(function () { ocupado(false); aviso('Card enviado para a lixeira.', 'ok'); fecharCardPipefy(true); })
+    .then(function () { ocupado(false); aviso('Card enviado para a lixeira.', 'ok');
+      // se a pessoa já abriu outro card, ele continua aberto
+      if (E.pfCard && E.pfCard.codigo === c.codigo) { fecharCardPipefy(true); return; }
+      E.pf.cardsDe = null;
+      if (ehModoPipe()) carregarAba();
+    })
     .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
 }
 
@@ -2571,7 +2643,9 @@ function excluirDesvioDaTela() {
       'Fica registrado quem excluiu, e um administrador consegue restaurar.')) return;
   ocupado(true);
   chamar('api_excluirDesvio', c.codigo)
-    .then(function () { ocupado(false); aviso('Desvio enviado para a lixeira.', 'ok'); fecharCard(); })
+    .then(function () { ocupado(false); aviso('Desvio enviado para a lixeira.', 'ok');
+      if (E.cardAberto === c.codigo) { E.pfCard = null; fecharCard(); } else carregarAba();
+    })
     .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
 }
 
@@ -2858,10 +2932,10 @@ function rumiAtualizarTela(nome, args, novo) {
       return;
     }
     if (nome === 'api_pipefyCards') {
-      if (E.pf.atual === args[1]) { E.pf.cards = novo; if (ehModoPipe() && livre) desenhar(); }
+      if (E.pf.atual === args[1]) { E.pf.cards = novo; if (ehModoPipe() && livre) rumiComRolagem(desenhar); }
       return;
     }
-    if (nome === 'api_pipefyPipes') { E.pf.pipes = novo.pipes || []; E.pf.podeCriar = !!novo.podeCriar; E.pf.secoes = novo.secoes || E.pf.secoes; E.pf.podeRenomear = !!novo.podeRenomear; if ((ehInicio() || ehModoPipe()) && livre) desenhar(); return; }
+    if (nome === 'api_pipefyPipes') { E.pf.pipes = novo.pipes || []; E.pf.podeCriar = !!novo.podeCriar; E.pf.secoes = novo.secoes || E.pf.secoes; E.pf.podeRenomear = !!novo.podeRenomear; if ((ehInicio() || ehModoPipe()) && livre) rumiComRolagem(desenhar); return; }
     if (nome === 'api_meta') { E.meta = novo; if (livre) desenhar(); return; }
     if (nome === 'api_notificacoes') { E.notificacoes = novo || []; if (livre) desenhar(); return; }
     if (livre && !E.cardAberto && !E.pfCard && typeof carregarAba === 'function') {
@@ -3058,6 +3132,790 @@ function mostrarCodigoSenha(email) {
 }
 
 
+// ======================================================== correções de 31/12/2026
+/*
+ * Achados do time de testes. As funções daqui com o mesmo nome de uma função da
+ * tela original tomam o lugar dela (o montador tira a antiga).
+ */
+
+// ---------------------------------------- o que está sendo escrito não se perde
+/*
+ * E.textos guarda, por card, o comentário e a ação que a pessoa está escrevendo.
+ * Antes de redesenhar a janela o texto é recolhido, e depois é devolvido. Some só
+ * quando é salvo, cancelado ou quando o card fecha.
+ *   acao: { seq, v: valores na tela, ini: valores ao abrir, visto: texto da ação ao abrir }
+ */
+var RUMI_CAMPOS_ACAO = ['possivelCausa', 'acao', 'tipo', 'responsaveis', 'prazo', 'concluidoEm',
+  'investimento', 'valorInvestimento', 'comentarios', 'evidencia'];
+E.textos = {};
+var rumiTelaDe = '';   // de qual card é o conteúdo que está na janela agora
+
+function rumiCodigoAberto() {
+  return E.pfCard ? 'P' + E.pfCard.codigo : E.cardAberto ? 'D' + E.cardAberto : '';
+}
+
+function rumiTextosDe(cod) {
+  return E.textos[cod] || (E.textos[cod] = { coment: '', acao: null });
+}
+
+function rumiLerAcao() {
+  var o = {};
+  RUMI_CAMPOS_ACAO.forEach(function (k) { var e = el('ac_' + k); if (e) o[k] = e.value; });
+  return o;
+}
+
+function rumiGuardarTextos() {
+  var cod = rumiCodigoAberto();
+  if (!cod || cod !== rumiTelaDe) return;
+  var t = rumiTextosDe(cod);
+  var c = el(cod.charAt(0) === 'P' ? 'pfNovoComentario' : 'novoComentario');
+  if (c) t.coment = c.value;
+  if (t.acao && el('ac_acao')) t.acao.v = rumiLerAcao();
+}
+
+function rumiDevolverTextos() {
+  var cod = rumiCodigoAberto();
+  rumiTelaDe = cod;
+  var t = E.textos[cod];
+  if (!t) return;
+  var c = el(cod.charAt(0) === 'P' ? 'pfNovoComentario' : 'novoComentario');
+  if (c && t.coment) c.value = t.coment;
+  if (t.acao && el('editorAcao')) {
+    rumiMontarAcao(t.acao.seq);
+    RUMI_CAMPOS_ACAO.forEach(function (k) { if (el('ac_' + k) && t.acao.v[k] !== undefined) el('ac_' + k).value = t.acao.v[k]; });
+  }
+}
+
+function desenharDetalhe() {
+  if (window.RUMI_NA_ENTRADA) return;
+  var a = document.activeElement, foco = null;
+  if (a && /^(ac_|novoComentario)/.test(a.id)) { foco = { id: a.id, ini: null }; try { foco.ini = a.selectionStart; foco.fim = a.selectionEnd; } catch (e) { /* lista e data não têm cursor */ } }
+  rumiGuardarTextos();
+  rumiDesenharDesvio();
+  rumiDevolverTextos();
+  var n = foco && el(foco.id);
+  if (!n) return;
+  n.focus({ preventScroll: true });
+  try { if (foco.ini !== null) n.setSelectionRange(foco.ini, foco.fim); } catch (e) { /* idem */ }
+}
+
+function desenharCardPipefy() {
+  if (!E.pfCard || window.RUMI_NA_ENTRADA) return;
+  rumiGuardarTextos();
+  rumiDesenharCard();
+  rumiDevolverTextos();
+}
+
+/** Há comentário ou ação começada, mesmo em uma aba do card que não está aparecendo? */
+function rumiTextoPendente() {
+  rumiGuardarTextos();
+  return Object.keys(E.textos).some(function (cod) {
+    var t = E.textos[cod];
+    if (String(t.coment || '').trim()) return true;
+    return !!t.acao && RUMI_CAMPOS_ACAO.some(function (k) { return t.acao.v[k] !== undefined && t.acao.v[k] !== t.acao.ini[k]; });
+  });
+}
+
+// ------------------------------------------------------------- abrir e trocar de tela
+
+function irPara(aba) {
+  E.aba = aba;
+  E.menuConta = false;
+  E.erroAba = null;
+  desenhar();
+  carregarAba();
+}
+
+function vazio(texto) {
+  if (E.erroAba) return rumiNaoCarregou();
+  return '<div class="grid flex-1 place-items-center"><p class="text-sm text-paipe-suave">' + esc(texto) + '</p></div>';
+}
+
+/** A leitura falhou: diz isso e deixa tentar de novo, em vez de ficar em "Carregando". */
+function rumiNaoCarregou() {
+  return '<div class="grid flex-1 place-items-center p-10"><div class="text-center">' +
+    '<p class="font-semibold">Não foi possível carregar esta tela.</p>' +
+    '<p class="mt-1 text-sm text-paipe-suave">Confira a internet e tente de novo.</p>' +
+    '<button class="botao-primario mt-3" onclick="rumiTentarDeNovo()">Tentar de novo</button></div></div>';
+}
+
+function rumiTentarDeNovo() {
+  E.erroAba = null;
+  desenhar();
+  carregarAba();
+}
+
+/* Cada carga de tela tem um número. Resposta (ou erro) de uma carga antiga, que
+   chega depois de a pessoa ter mudado o filtro ou a tela, é ignorada. */
+var rumiCarga = 0;
+
+function carregarAba(recarregar) {
+  if (window.RUMI_NA_ENTRADA) return Promise.resolve();
+  var numero = ++rumiCarga;
+  var vale = function () { return numero === rumiCarga; };
+  var pedir = function (campo, promessa) {
+    return promessa.then(function (r) { if (vale()) E[campo] = r; }, function (e) {
+      // filtro novo sem resposta: não deixa na tela os números do filtro antigo
+      if (vale() && recarregar) E[campo] = null;
+      throw e;
+    });
+  };
+  ocupado(true);
+  var p;
+  switch (E.aba) {
+    case 'kanban':
+      p = pedir('quadro', chamar('api_quadro', filtrosAtivos(), 25));
+      break;
+    case 'mapa':
+      p = pedir('quadroMapa', chamar('api_quadro', {}, 25));
+      break;
+    case 'lista':
+      if (recarregar) E.listaPagina = 1;
+      p = pedir('lista', chamar('api_lista', filtrosAtivos(), E.listaPagina, 50, E.listaOrdem));
+      break;
+    case 'paineis':
+      p = pedir('kpi', chamar('api_kpi', filtrosAtivos()));
+      break;
+    case 'acoes':
+      p = pedir('acoes', chamar('api_acoes', Object.assign({}, E.acoesFiltro)));
+      break;
+    case 'relatorios':
+      p = E.relatorioAtual
+        ? pedir('relatorioDados', chamar('api_relatorio', E.relatorioAtual, filtrosAtivos(), 500))
+        : pedir('relatorios', chamar('api_relatorios'));
+      break;
+    case 'alertas':
+      p = pedir('notificacoes', chamar('api_notificacoes'));
+      break;
+    case 'gerenciar':
+      p = carregarGerenciar();
+      break;
+    case 'pipes':
+    case 'inicio':
+      p = carregarPipes(true);
+      break;
+    case 'pipe':
+    case 'pipelista':
+      p = carregarPipes();
+      break;
+    default:
+      p = Promise.resolve();
+  }
+  return p.then(function () {
+    if (!vale()) return;
+    ocupado(false);
+    E.erroAba = null;
+    if (ehModoPipe() || ehInicio()) rumiComRolagem(desenhar); else desenhar();
+  }).catch(function (e) {
+    if (!vale()) return;
+    ocupado(false);
+    E.erroAba = { aba: E.aba };
+    if (!E.notificacoes) E.notificacoes = [];
+    aviso(e.message, 'erro');
+    desenhar();
+  });
+}
+
+/** Redesenha a tela sem tirar as colunas e a página do ponto em que estavam. */
+function rumiComRolagem(desenharDeNovo) {
+  var seletor = '#raiz .rolagem, #raiz [data-pfcoluna], #raiz .overflow-x-auto';
+  var antes = Array.prototype.map.call(document.querySelectorAll(seletor), function (x) { return [x.scrollTop, x.scrollLeft]; });
+  desenharDeNovo();
+  var depois = document.querySelectorAll(seletor);
+  if (depois.length !== antes.length) return;
+  Array.prototype.forEach.call(depois, function (x, i) {
+    if (antes[i][0]) x.scrollTop = antes[i][0];
+    if (antes[i][1]) x.scrollLeft = antes[i][1];
+  });
+}
+
+/** Redesenhar não tira o cursor da caixa de busca de quem está digitando. */
+var rumiAbaDesenhada = '';
+function desenhar() {
+  if (window.RUMI_NA_ENTRADA) return;   // a tela de entrada está aberta: nada do sistema por cima dela
+  var a = document.activeElement, foco = null;
+  if (a && (a.id === 'campoBusca' || a.id === 'inicioBusca') && rumiAbaDesenhada === E.aba) {
+    foco = { id: a.id, valor: a.value, ini: a.selectionStart, fim: a.selectionEnd };
+  }
+  rumiDesenharTela();
+  rumiAbaDesenhada = E.aba;
+  var n = foco && el(foco.id);
+  if (!n) return;
+  n.value = foco.valor;
+  n.focus();
+  try { n.setSelectionRange(foco.ini, foco.fim); } catch (e) { /* navegador sem suporte: o foco basta */ }
+}
+
+/** A busca só vale nas telas que mostram a caixa de busca. */
+function filtrosAtivos() {
+  var f = {};
+  Object.keys(E.filtros).forEach(function (k) { if (E.filtros[k]) f[k] = E.filtros[k]; });
+  if (temBusca() && E.busca && E.busca.trim()) f.q = E.busca.trim();
+  return f;
+}
+
+// --------------------------------------------------------------- janela do desvio
+
+function abrirCard(codigo) {
+  if (window.event) window.event.stopPropagation();
+  E.textos = {};
+  E.cardAberto = codigo;
+  E.detalhe = null;
+  E.detalheAba = 'inicial';
+  E.editando = false;
+  E.rascunho = {};
+  desenharDetalhe();
+  chamar('api_desvio', codigo)
+    .then(function (d) {
+      if (E.cardAberto !== codigo) return;   // a pessoa já abriu outro
+      E.detalhe = d;
+      if (!E.pfCard) desenharDetalhe();
+    })
+    .catch(function (e) {
+      if (E.cardAberto !== codigo) return;
+      aviso(e.message, 'erro');
+      fecharCard();
+    });
+}
+
+function fecharCard() {
+  E.cardAberto = null;
+  E.detalhe = null;
+  E.textos = {};
+  E.editando = false;
+  E.rascunho = {};
+  el('camada').innerHTML = '';
+  carregarAba();
+}
+
+/** Segunda trava: nada é gravado se o desvio da tela não for o que o sistema considera aberto. */
+function rumiMesmoDesvio() {
+  if (E.cardAberto && E.detalhe && String(E.detalhe.campos.codigo) === String(E.cardAberto)) return true;
+  aviso('Este desvio ainda não terminou de abrir. Feche, abra de novo e repita. Nada foi gravado.', 'erro');
+  return false;
+}
+
+function recarregarDetalhe() {
+  var cod = E.cardAberto;
+  if (!cod) return Promise.resolve();
+  return chamar('api_desvio', cod).then(function (d) {
+    if (E.cardAberto !== cod) return;
+    E.detalhe = d;
+    if (!E.editando) E.rascunho = {};
+    if (!E.pfCard) rumiMantendoRolagem(desenharDetalhe);
+  });
+}
+
+/** Tira do rascunho só o que foi enviado: o que a pessoa digitou enquanto salvava continua. */
+function rumiTirarEnviados(rascunho, enviados) {
+  Object.keys(enviados).forEach(function (k) { if (rascunho[k] === enviados[k]) delete rascunho[k]; });
+  return Object.keys(rascunho).length;
+}
+
+function salvarDesvio() {
+  if (rumiDataIncompleta(el('camada'))) return;
+  if (!Object.keys(E.rascunho).length) { alternarEdicao(false); return; }
+  if (!rumiMesmoDesvio()) return;
+  var cod = E.cardAberto;
+  var enviados = Object.assign({}, E.rascunho);
+  ocupado(true);
+  chamar('api_salvarDesvio', cod, enviados)
+    .then(function (r) {
+      ocupado(false);
+      aviso(r.alteracoes + (r.alteracoes === 1 ? ' campo salvo.' : ' campos salvos.'), 'ok');
+      if (E.cardAberto !== cod) return;
+      if (!rumiTirarEnviados(E.rascunho, enviados)) E.editando = false;
+      return recarregarDetalhe();
+    })
+    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+}
+
+function moverDaTela(fase) {
+  if (!rumiMesmoDesvio()) return;
+  var cod = E.cardAberto;
+  var justificativa = prompt('Justificativa (opcional) para mover o card para "' + fase + '":', '');
+  if (justificativa === null) return;
+  ocupado(true);
+  chamar('api_moverFase', cod, fase, justificativa)
+    .then(function () {
+      ocupado(false);
+      aviso('Card movido para ' + fase + '.', 'ok');
+      if (E.cardAberto === cod) return recarregarDetalhe();
+    })
+    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+}
+
+function comentar() {
+  var campo = el('novoComentario');
+  if (!campo || !campo.value.trim() || !rumiMesmoDesvio()) return;
+  var cod = E.cardAberto, enviado = campo.value;
+  ocupado(true);
+  chamar('api_comentar', cod, enviado)
+    .then(function () {
+      ocupado(false);
+      aviso('Comentário registrado.', 'ok');
+      if (E.cardAberto !== cod) return;
+      rumiLimparComentario('D' + cod, 'novoComentario', enviado);
+      return recarregarDetalhe();
+    })
+    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+}
+
+/** Comentário enviado sai da caixa; se a pessoa já escreveu outra coisa, fica. */
+function rumiLimparComentario(cod, id, enviado) {
+  var n = el(id);
+  if (n && n.value === enviado) n.value = '';
+  var t = E.textos[cod];
+  if (t && t.coment === enviado) t.coment = '';
+}
+
+// ------------------------------------------------------------------ ações do plano
+
+function editarAcao(seq) {
+  var t = rumiTextosDe('D' + E.cardAberto);
+  if (t.acao && t.acao.enviando) { aviso('A ação ainda está sendo salva. Espere um instante.'); return; }
+  if (t.acao && rumiTextoDaAcaoMudou(t.acao) &&
+      !confirm('Você começou a escrever em outra ação e não salvou.\n\nDescartar o que foi escrito?')) return;
+  t.acao = null;
+  rumiMontarAcao(seq);
+  var a = seq ? E.detalhe.acoes.filter(function (x) { return x.seq === seq; })[0] || {} : {};
+  t.acao = { seq: seq, v: rumiLerAcao(), ini: rumiLerAcao(), visto: a.acao || '' };
+  var caixa = el('editorAcao');
+  if (caixa && caixa.scrollIntoView) caixa.scrollIntoView({ block: 'nearest' });
+}
+
+function rumiTextoDaAcaoMudou(acao) {
+  var v = el('ac_acao') ? rumiLerAcao() : acao.v;
+  return RUMI_CAMPOS_ACAO.some(function (k) { return v[k] !== undefined && v[k] !== acao.ini[k]; });
+}
+
+function rumiFecharEditorAcao() {
+  rumiTextosDe('D' + E.cardAberto).acao = null;
+  if (el('editorAcao')) el('editorAcao').innerHTML = '';
+}
+
+/*
+ * Vai tudo o que está na tela e a lista do que a pessoa mudou. O servidor grava só
+ * o que mudou, para não desfazer o que outra pessoa preencheu na mesma ação, e
+ * confere pelo texto visto ao abrir se a ação ainda é a mesma.
+ */
+function salvarAcao(seq) {
+  if (!rumiMesmoDesvio()) return;
+  var cod = E.cardAberto;
+  var ed = rumiTextosDe('D' + cod).acao;
+  if (ed && ed.enviando) { aviso('A ação ainda está sendo salva. Espere um instante.'); return; }
+  if (rumiDataIncompleta(el('editorAcao'))) return;
+  if (ed) seq = ed.seq;
+  var v = rumiLerAcao();
+  var dados = Object.assign({ seq: seq || '' }, v);
+  if (seq && ed) {
+    dados.mudou = RUMI_CAMPOS_ACAO.filter(function (k) { return v[k] !== ed.ini[k]; });
+    dados.acaoVista = ed.visto;
+    if (!dados.mudou.length) { rumiFecharEditorAcao(); aviso('Nada foi mudado nesta ação.'); return; }
+  }
+  if (ed) ed.enviando = true;
+  ocupado(true);
+  chamar('api_salvarAcao', cod, dados)
+    .then(function (r) {
+      ocupado(false);
+      if (ed) ed.enviando = false;
+      aviso('Ação salva.', 'ok');
+      if (E.cardAberto !== cod) return;
+      if (ed && rumiTextosDe('D' + cod).acao === ed) {
+        var agora = el('ac_acao') ? rumiLerAcao() : ed.v;
+        if (RUMI_CAMPOS_ACAO.every(function (k) { return agora[k] === v[k]; })) rumiFecharEditorAcao();
+        else {
+          // continuou escrevendo enquanto salvava: a ação fica aberta com o texto novo
+          ed.seq = r.seq; ed.ini = v; ed.v = agora; ed.visto = v.acao;
+          aviso('O que você escreveu depois de salvar continua na tela. Salve de novo para gravar.');
+        }
+      }
+      return recarregarDetalhe();
+    })
+    .catch(function (e) { ocupado(false); if (ed) ed.enviando = false; aviso(e.message, 'erro'); });
+}
+
+function excluirAcao(seq) {
+  if (!rumiMesmoDesvio()) return;
+  var cod = E.cardAberto;
+  var a = E.detalhe.acoes.filter(function (x) { return x.seq === seq; })[0] || {};
+  if (!confirm('Excluir a ação ' + seq + ' do desvio ' + cod + '?\n\n' + String(a.acao || '').slice(0, 200) +
+      '\n\nO conteúdo dela fica guardado na trilha de auditoria.')) return;
+  ocupado(true);
+  chamar('api_excluirAcao', cod, seq, a.acao || '')
+    .then(function () {
+      ocupado(false);
+      aviso('Ação excluída.', 'ok');
+      if (E.cardAberto !== cod) return;
+      var t = rumiTextosDe('D' + cod);
+      if (t.acao && t.acao.seq === seq) rumiFecharEditorAcao();
+      return recarregarDetalhe();
+    })
+    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+}
+
+// -------------------------------------------------------- data com hora nos campos
+
+/** Instante gravado -> texto do campo de data e hora, no horário de Brasília. */
+function rumiHoraLocal(v) {
+  var d = paraData(v);
+  if (!d) return '';
+  return d.toLocaleString('sv-SE', { timeZone: FUSO_EXIBICAO, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hour12: false }).replace(' ', 'T').slice(0, 16);
+}
+
+/** Texto do campo de data e hora (horário de Brasília) -> instante para gravar. */
+function rumiIsoDeLocal(s) {
+  if (!s) return '';
+  var base = Date.parse(String(s).slice(0, 16) + ':00Z');
+  if (isNaN(base)) return '';
+  // 3 horas; nos anos com horário de verão, 2
+  var certo = [3, 2].filter(function (h) { return rumiHoraLocal(new Date(base + h * 3600000)) === String(s).slice(0, 16); })[0] || 3;
+  return new Date(base + certo * 3600000).toISOString();
+}
+
+function campoData(rotulo, campo, comHora) {
+  var v = valorCampo(campo);
+  var paraInput = comHora ? rumiHoraLocal(v) : paraIso(v).slice(0, 10);
+  var corpo = E.editando
+    ? '<input type="' + (comHora ? 'datetime-local' : 'date') + '" max="' + (comHora ? '9999-12-31T23:59' : '9999-12-31') + '" class="campo" value="' + esc(paraInput) + '" ' +
+      'onchange="campoRascunho(\'' + campo + '\', ' + (comHora ? 'rumiIsoDeLocal' : 'paraIso') + '(this.value))" />'
+    : '<p class="rounded-md bg-slate-50 px-3 py-2 text-sm text-slate-700">' + (comHora ? dataHora(v) : dataCurta(v)) + '</p>';
+  return '<div><label class="rotulo">' + rotulo + '</label>' + corpo + '</div>';
+}
+
+// ======================================================================= bloco 2
+/** Texto pronto para ir dentro de onclick="funcao(...)": aguenta apóstrofo, aspas e sinais. */
+function rumiArg(v) { return esc(JSON.stringify(String(v === null || v === undefined ? '' : v))); }
+
+// ------------------------------------------------------------------- dia certo
+/*
+ * Meia-noite UTC em ponto é um dia sem hora (prazo): vale o dia escrito. Qualquer
+ * outra hora é um instante: vale o dia em Brasília, o mesmo da lateral do card.
+ */
+function rumiDia(v) {
+  var d = paraData(v);
+  if (!d) return '';
+  if (d.getUTCHours() === 0 && d.getUTCMinutes() === 0 && d.getUTCSeconds() === 0) return d.toISOString().slice(0, 10);
+  return rumiHoraLocal(d).slice(0, 10);
+}
+function rumiHoje() { return rumiHoraLocal(new Date()).slice(0, 10); }
+
+function dataCurta(v) {
+  var p = rumiDia(v).split('-');
+  return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : '—';
+}
+
+function seloVencimento(v) {
+  var p = rumiDia(v).split('-');
+  if (p.length !== 3) return '';
+  return 'Venc ' + MESES[+p[1] - 1] + ', ' + (+p[2]) + (p[0] === rumiHoje().slice(0, 4) ? '' : ' de ' + p[0]);
+}
+
+function rumiAcaoAtrasada(a) { return !a.concluidoEm && !!a.prazo && rumiDia(a.prazo) < rumiHoje(); }
+
+// ---------------------------------------------------------------------- filtros
+/** Filtro ligado com a barra fechada: avisa e deixa limpar. */
+function rumiAvisoFiltro() {
+  if (!temFiltros() || E.filtrosAbertos) return '';
+  var n = ehModoPipe() ? [E.pf.fase, E.pf.situacao, E.pf.resp].filter(Boolean).length
+    : Object.keys(E.filtros).filter(function (k) { return E.filtros[k] && k !== 'campoData'; }).length;
+  return n ? '<button class="botao shrink-0 px-2 py-1 text-xs" title="Tirar os filtros" onclick="' + (ehModoPipe() ? 'pfLimpar()' : 'limparFiltros()') + '">' +
+    icone('fechar', 13) + ' Filtrado, limpar</button>' : '';
+}
+
+/** Mesma regra dos botões do card: a transição existe no fluxo e a pessoa pode editar. */
+function permitida(de, para) {
+  return !!E.meta.usuario.podeEditar && (E.meta.transicoes || []).some(function (t) { return t.de === de && t.para === para; });
+}
+
+/** Campo calculado: aparece igual na leitura e na edição. */
+function rumiSoLeitura(rotulo, valor) {
+  return '<div><label class="rotulo">' + rotulo + '</label>' +
+    '<p class="rounded-md bg-slate-50 px-3 py-2 text-sm text-slate-700">' + (esc(valor) || '—') +
+    (E.editando ? ' <span class="text-xs text-paipe-suave">(calculado pelo sistema)</span>' : '') + '</p></div>';
+}
+
+// -------------------------------------------------------------------- relatórios
+function rumiCelula(coluna, v) {
+  v = String(v === null || v === undefined ? '' : v);
+  if (/^\d{4}-\d{2}-\d{2}T/.test(v)) return /hora/i.test(coluna) ? dataHora(v) : dataCurta(v);
+  if (/\(dias\)$/.test(coluna) && v !== '' && !isNaN(v)) return num(v, 1);
+  return v;
+}
+
+/** Baixa o relatório como arquivo que o Excel abre, com as datas como aparecem na tela. */
+function exportar(chave) {
+  aviso('Preparando o arquivo…');
+  ocupado(true);
+  chamar('api_relatorio', chave, filtrosAtivos(), 2000)
+    .then(function (r) {
+      ocupado(false);
+      var celula = function (v) {
+        v = String(v === null || v === undefined ? '' : v);
+        if (/^\s*[=+@]/.test(v) || (/^\s*-/.test(v) && !/^-?\d+([.,]\d+)*$/.test(v))) v = "'" + v;
+        return '"' + v.replace(/"/g, '""') + '"';
+      };
+      var linhas = [r.colunas].concat(r.itens.map(function (l) {
+        return l.map(function (v, i) { return rumiCelula(r.colunas[i], v); });
+      }));
+      var csv = '\ufeff' + linhas.map(function (l) { return l.map(celula).join(';'); }).join('\r\n') + '\r\n';
+      var url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      var link = document.createElement('a');
+      link.href = url;
+      link.download = ('Rumi - ' + r.nome + ' - ' + rumiHoje()).replace(/[\\\/:*?"<>|]/g, '-') + '.csv';
+      document.body.appendChild(link); link.click(); link.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+      if (r.total > r.itens.length) aviso('O arquivo saiu com ' + num(r.itens.length) + ' de ' + num(r.total) + ' linhas. Use os filtros para baixar o resto.', 'erro');
+      else aviso('Arquivo baixado com ' + num(r.total) + (r.total === 1 ? ' linha.' : ' linhas.') + ' Abre no Excel.', 'ok');
+    })
+    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+}
+
+// ---------------------------------------------------------------------- usuários
+function salvarUsuario() {
+  var email = el('novoEmail').value.trim();
+  if (!email || email.indexOf('@') < 0) return aviso('Informe um e-mail válido.', 'erro');
+  var dados = { email: email, nome: el('novoNome').value, papel: el('novoPapel').value };
+  var ja = (E.usuarios || []).filter(function (x) { return String(x.email).toLowerCase() === email.toLowerCase(); })[0];
+  if (ja && ja.papel !== dados.papel &&
+      !confirm(ja.email + ' já tem acesso como ' + ja.papel + '.\n\nTrocar o perfil para ' + dados.papel + '?')) return;
+  ocupado(true);
+  chamar('api_salvarUsuario', dados)
+    .then(function (r) {
+      if (r && r.senha) E.senhaGerada = { email: email.toLowerCase(), senha: r.senha };
+      aviso(r && r.criado ? 'Usuário cadastrado.' : 'Usuário atualizado.', 'ok');
+      return carregarAba();
+    })
+    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+}
+
+// ------------------------------------------------------- editar campos dos Rumis
+/** "15/03/2027 23:59" <-> valor do calendário com hora. */
+function rumiBrParaLocal(s) {
+  var m = String(s || '').match(/^(\d\d)\/(\d\d)\/(\d{4}) (\d\d:\d\d)$/);
+  return m ? m[3] + '-' + m[2] + '-' + m[1] + 'T' + m[4] : '';
+}
+function rumiLocalParaBr(s) {
+  var m = String(s || '').match(/^(\d{4})-(\d\d)-(\d\d)T(\d\d:\d\d)/);
+  return m ? m[3] + '/' + m[2] + '/' + m[1] + ' ' + m[4] : '';
+}
+
+/** Opções marcadas em um texto "A, B, C". Devolve null se houver algo que não é opção. */
+function rumiMarcadas(valor, opcoes) {
+  var resto = String(valor || '').trim(), marcadas = [];
+  var ordem = opcoes.slice().sort(function (a, b) { return b.length - a.length; });
+  while (resto) {
+    var o = ordem.filter(function (x) { return resto.indexOf(x) === 0 && /^\s*(,|\n|$)/.test(resto.slice(x.length)); })[0];
+    if (!o) return null;
+    marcadas.push(o);
+    resto = resto.slice(o.length).replace(/^\s*[,\n]?\s*/, '');
+  }
+  return marcadas;
+}
+
+function rumiMarcar(caixa) {
+  var grupo = caixa.closest('[data-marcar]');
+  var v = Array.prototype.filter.call(grupo.querySelectorAll('input'), function (x) { return x.checked; })
+    .map(function (x) { return x.value; }).join(', ');
+  pfRascunho(grupo.getAttribute('data-marcar'), v);
+}
+
+function pfEditorCampo(def, valor) {
+  var id = def.campoId;
+  var atual = pfValorRascunho(id, valor);
+  var opcoes = (def.opcoes || []).filter(function (o) { return typeof o === 'string' && o; });
+  var on = 'pfRascunho(' + rumiArg(id) + ', this.value)';
+  if (def.tipo === 'attachment' || def.tipo === 'connector' || def.tipo === 'label_select') {
+    return '<p class="text-xs text-paipe-suave">' + (valor ? esc(valor) : '—') +
+      (def.tipo === 'attachment' ? ' <i>(use a aba Anexos)</i>' : ' <i>(não editável aqui)</i>') + '</p>';
+  }
+  if (def.tipo === 'assignee_select') {
+    return '<input class="campo" list="' + rumiListaUsuarios() + '" value="' + esc(atual) + '" placeholder="Nome da pessoa" oninput="' + on + '" />';
+  }
+  if (opcoes.length && ['select', 'radio_horizontal', 'radio_vertical'].indexOf(def.tipo) >= 0) {
+    return '<select class="campo" onchange="' + on + '"><option value=""></option>' +
+      (atual && opcoes.indexOf(atual) < 0 ? '<option value="' + esc(atual) + '" selected>' + esc(atual) + ' (valor antigo)</option>' : '') +
+      opcoes.map(function (o) {
+        return '<option value="' + esc(o) + '"' + (o === atual ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>';
+  }
+  if (opcoes.length && /^checklist_/.test(def.tipo)) {
+    var marcadas = rumiMarcadas(atual, opcoes);
+    if (marcadas) {
+      return '<div class="space-y-1.5 rounded-md border border-paipe-borda bg-white px-3 py-2" data-marcar="' + esc(id) + '">' + opcoes.map(function (o) {
+        return '<label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class="mt-1" value="' + esc(o) + '"' +
+          (marcadas.indexOf(o) >= 0 ? ' checked' : '') + ' onchange="rumiMarcar(this)" /> <span>' + esc(o) + '</span></label>';
+      }).join('') + '</div>';
+    }
+    return '<textarea class="campo" rows="3" oninput="' + on + '">' + esc(atual) + '</textarea>' +
+      '<p class="mt-1 text-xs text-paipe-suave">Opções: ' + esc(opcoes.join(', ')) + '</p>';
+  }
+  if (/^(due_date|datetime)$/.test(def.tipo) && (!atual || rumiBrParaLocal(atual))) {
+    return '<input class="campo" type="datetime-local" max="9999-12-31T23:59" value="' + rumiBrParaLocal(atual) + '" oninput="pfRascunho(' + rumiArg(id) + ', rumiLocalParaBr(this.value))" />';
+  }
+  if (def.tipo === 'long_text' || String(atual).length > 80) {
+    return '<textarea class="campo" rows="4" oninput="' + on + '">' + esc(atual) + '</textarea>';
+  }
+  // calendário e teclado numérico só quando o valor guardado já está nesse formato
+  // (os cards que vieram do Pipefy trazem datas e números escritos de vários jeitos)
+  if (def.tipo === 'date' && (!atual || /^\d{4}-\d\d-\d\d$/.test(atual))) {
+    return '<input class="campo" type="date" max="9999-12-31" value="' + esc(atual) + '" oninput="' + on + '" />';
+  }
+  if (def.tipo === 'number' && (!atual || /^-?\d+([.,]\d+)?$/.test(atual))) {
+    return '<input class="campo" inputmode="decimal" value="' + esc(atual) + '" oninput="' + on + '" />';
+  }
+  return '<input class="campo" value="' + esc(atual) + '" oninput="' + on + '" />';
+}
+
+/** Situação do card depois de mover, igual à que o servidor vai devolver. */
+function rumiSituacaoAoMover(c, fase, final) {
+  if (final) return 'Finalizado';
+  if (c.situacao === 'Atrasado' && !c.vencimento) return 'Atrasado';
+  var v = paraData(c.vencimento);
+  if (!v || String(fase).trim().toLowerCase() === 'arquivo') return 'Em andamento';
+  var soDia = v.getUTCHours() === 0 && v.getUTCMinutes() === 0 && v.getUTCSeconds() === 0;
+  return (soDia ? rumiDia(v) < rumiHoje() : v < new Date()) ? 'Atrasado' : 'Em andamento';
+}
+
+/** Abre o card conectado no lugar do atual; se não der para abrir, volta ao que estava. */
+function pfAbrirConexao(codigo) {
+  if (rumiAlteracoesPendentes() &&
+      !confirm('Você tem alterações que ainda não foram salvas.\n\nAbrir o outro card mesmo assim e perder o que digitou?')) return;
+  var antes = E.pfCard;
+  if (antes) delete E.textos['P' + antes.codigo];
+  abrirCardPipefy(codigo, false, function () {
+    if (!antes) return fecharCardPipefy();
+    antes.editando = false; antes.rascunho = {};
+    E.pfCard = antes;
+    desenharCardPipefy();
+  });
+}
+
+// ================================================================= blocos 3 e 4
+/** O formulário de Novo desvio que está aberto (só o que foi preenchido). */
+function rumiLerNovoDesvio() {
+  var campos = document.querySelectorAll('#camada [id^="nd_"]');
+  if (!campos.length || !rumiFormAlterado(el('camada'))) return null;
+  var o = {};
+  Array.prototype.forEach.call(campos, function (x) { o[x.id] = x.type === 'checkbox' ? x.checked : x.value; });
+  return o;
+}
+
+function rumiDevolverNovoDesvio(o) {
+  abrirNovoDesvio();
+  Object.keys(o).forEach(function (id) {
+    var x = el(id);
+    if (!x) return;
+    if (x.type === 'checkbox') x.checked = o[id]; else x.value = o[id];
+  });
+}
+
+/** A sessão vai cair: guarda na memória desta página o que está sendo escrito. */
+function rumiGuardarAntesDeSair() {
+  try {
+    rumiGuardarTextos();
+    var novo = rumiLerNovoDesvio();
+    if (novo) E.novoDesvioGuardado = novo;
+  } catch (e) { /* sem o que guardar */ }
+}
+
+function rumiEsquecerTextos() { E.textos = {}; E.novoDesvioGuardado = null; }
+
+// sair da página (Voltar, F5, fechar a aba) com texto não salvo: o navegador pergunta
+window.addEventListener('beforeunload', function (ev) {
+  if (!window.RUMI_NA_SESSAO) return;
+  if (!rumiAlteracoesPendentes() && !window.RUMI_ENVIANDO_ARQUIVO) return;
+  ev.preventDefault();
+  ev.returnValue = '';
+});
+
+/*
+ * Duas abas no mesmo navegador usam a mesma sessão. Se em outra aba alguém saiu
+ * ou entrou com outra conta, esta aba volta para a entrada: sem isso, o que fosse
+ * gravado aqui ficaria no nome da outra pessoa.
+ */
+function rumiEmailDoToken(t) {
+  try {
+    var b = String(t).split('.')[0].replace(/-/g, '+').replace(/_/g, '/');
+    return String(JSON.parse(atob(b + '==='.slice((b.length + 3) % 4))).e || '').toLowerCase();
+  } catch (e) { return ''; }
+}
+
+window.addEventListener('storage', function (ev) {
+  if (typeof mostrarLogin !== 'function' || typeof CHAVE_TOKEN === 'undefined' || ev.key !== CHAVE_TOKEN || !window.RUMI_NA_SESSAO) return;
+  var eu = String((E.meta && E.meta.usuario && E.meta.usuario.email) || '').toLowerCase();
+  if (!eu) return;
+  if (!ev.newValue) { mostrarLogin('Você saiu do Rumi em outra aba. Entre de novo para continuar aqui.'); return; }
+  var outro = rumiEmailDoToken(ev.newValue);
+  if (outro && outro !== eu) mostrarLogin('Outra pessoa entrou no Rumi em outra aba deste navegador. Entre com a sua conta para continuar aqui.');
+});
+
+// ---------------------------------------------------------------- textos e cores
+function pct(v) { return v === null || v === undefined || isNaN(v) ? '—' : num(v, 1) + '%'; }
+
+/** "2023-05" -> "mai/2023" */
+function rumiMes(m) {
+  var p = String(m || '').split('-');
+  return p.length === 2 && MESES[+p[1] - 1] ? MESES[+p[1] - 1] + '/' + p[0] : m;
+}
+
+function rumiNomeFase(n) { return n === 'Start form' ? 'Formulário inicial' : n; }
+
+/** "#código — título", sem repetir o código quando o título já começa com ele. */
+function rumiTituloDesvio(codigo, titulo, separador) {
+  titulo = String(titulo || '');
+  codigo = String(codigo || '');
+  var t = titulo.replace(/^#/, '');
+  return t.indexOf(codigo) === 0 ? '#' + t : '#' + codigo + separador + titulo;
+}
+
+/** Mesma cor da fase, escurecida até dar para ler sobre o fundo claro dela. */
+var rumiCores = {};
+function corLetra(hex) {
+  if (rumiCores[hex]) return rumiCores[hex];
+  var m = String(hex || '').match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
+  if (!m) return hex;
+  var c = [1, 2, 3].map(function (i) { return parseInt(m[i], 16); });
+  var luz = function (q) {
+    var l = q.map(function (x) { x /= 255; return x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4); });
+    return .2126 * l[0] + .7152 * l[1] + .0722 * l[2];
+  };
+  var fundo = luz(c.map(function (x) { return 248 + (x - 248) * 26 / 255; }));
+  var k = 1, l = c;
+  while (k > 0 && (fundo + .05) / (luz(l) + .05) < 4.6) { k -= .04; l = c.map(function (x) { return Math.max(0, Math.round(x * k)); }); }
+  return (rumiCores[hex] = '#' + l.map(function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''));
+}
+
+/** Calendário preenchido pela metade: o navegador entrega vazio, e a data sumiria sem aviso. */
+function rumiDataIncompleta(raiz) {
+  if (!raiz) return false;
+  var ruim = Array.prototype.filter.call(raiz.querySelectorAll('input[type="date"], input[type="datetime-local"]'), function (x) {
+    return x.validity && (x.validity.badInput || x.validity.rangeOverflow);
+  })[0];
+  if (!ruim) return false;
+  var caixa = ruim.parentElement, rotulo = null;
+  for (var i = 0; i < 3 && caixa && !rotulo; i++) { rotulo = caixa.querySelector('.rotulo'); caixa = caixa.parentElement; }
+  aviso('Complete a data' + (ruim.type === 'date' ? '' : ' e a hora') +
+    (rotulo ? ' em "' + rotulo.textContent.replace('*', '').trim() + '"' : '') + ' antes de salvar.', 'erro');
+  ruim.focus();
+  return true;
+}
+
+function limparFiltros() {
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  E.filtros = {};
+  E.busca = '';
+  carregarAba(true);
+}
+
+/** Texto em UTF-8 ou no formato antigo do Windows (ANSI): cada um com o seu alfabeto. */
+function rumiTipoDoTexto(tipo, bytes) {
+  if (tipo.indexOf('text/plain') !== 0) return tipo;
+  try { new TextDecoder('utf-8', { fatal: true }).decode(bytes); return 'text/plain;charset=utf-8'; }
+  catch (e) { return 'text/plain;charset=windows-1252'; }
+}
+
+
 // ================================ KANBAN ====================================
 
 function telaKanban() {
@@ -3071,7 +3929,7 @@ function telaKanban() {
         '<header class="rounded-t-lg border-b border-paipe-borda bg-white px-3 py-2" style="border-top:3px solid ' + esc(c.fase.cor) + '">' +
           '<div class="flex flex-wrap items-center gap-x-2 gap-y-1">' +
             '<span class="whitespace-nowrap rounded px-1.5 py-0.5 text-[13px] font-semibold" ' +
-              'style="background:' + esc(corClara(c.fase.cor)) + ';color:' + esc(c.fase.cor) + '">' + esc(c.fase.nome) + '</span>' +
+              'style="background:' + esc(corClara(c.fase.cor)) + ';color:' + esc(corLetra(c.fase.cor)) + '">' + esc(c.fase.nome) + '</span>' +
             '<span class="text-[13px] font-semibold text-slate-600">' + c.total + '</span>' +
             (c.atrasados ? '<span class="ml-auto inline-flex items-center gap-1 text-[12px] font-semibold text-amber-600" title="' + c.atrasados + ' card(s) atrasado(s)">' + icone('relogio', 13) + ' ' + c.atrasados + '</span>' : '') +
           '</div>' +
@@ -3104,7 +3962,7 @@ function cardHtml(d, faseFinal, podeEditar) {
   return '<article class="card-desvio' + (faseFinal ? ' opacity-60' : '') + '" ' +
     (podeEditar ? 'draggable="true" ' : '') + 'data-codigo="' + esc(d.codigo) + '" onclick="abrirCard(\'' + esc(d.codigo) + '\')">' +
     (etiquetas ? '<div class="mb-2 flex flex-wrap gap-1">' + etiquetas + '</div>' : '') +
-    '<h3 class="text-[13px] font-semibold leading-snug ' + (faseFinal ? 'text-slate-400' : 'text-slate-800') + '">#' + esc(d.codigo) + ' - ' + esc(d.titulo) + '</h3>' +
+    '<h3 class="text-[13px] font-semibold leading-snug ' + (faseFinal ? 'text-slate-400' : 'text-slate-800') + '">' + esc(rumiTituloDesvio(d.codigo, d.titulo, ' - ')) + '</h3>' +
     (d.atrasado ? '<span class="mt-2 inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800">' + icone('alerta', 11) + ' Atrasado</span>' : '') +
     '<dl class="mt-2 space-y-1.5">' +
       linhaCard('calendario', 'DATA E HORA DA OCORRÊNCIA:', dataHora(d.ocorridoEm)) +
@@ -3151,7 +4009,7 @@ function ligarArrastar() {
   document.querySelectorAll('[data-coluna]').forEach(function (coluna) {
     var secao = coluna.closest('[data-fase]');
     coluna.addEventListener('dragover', function (ev) {
-      if (!arrastando || !permitida(arrastando.fase, secao.dataset.fase)) return;
+      if (!arrastando) return;
       ev.preventDefault();
       secao.classList.add('border-paipe-azul', 'bg-blue-50/60');
     });
@@ -3176,12 +4034,6 @@ function ligarArrastar() {
   });
 }
 
-function permitida(de, para) {
-  var papel = E.meta.usuario.papel;
-  return (E.meta.transicoes || []).some(function (t) {
-    return t.de === de && t.para === para && t.perfis.indexOf(papel) >= 0;
-  });
-}
 
 function moverCard(codigo, fase) {
   ocupado(true);
@@ -3203,7 +4055,7 @@ var ORDENS = [
 function telaLista() {
   if (!E.lista) return vazio('Carregando…');
   var l = E.lista;
-  return '<div class="flex items-center gap-3 px-5 pt-4">' +
+  return '<div class="cel-quebra flex items-center gap-3 px-5 pt-4">' +
       '<p class="text-sm text-paipe-suave">' + num(l.total) + ' desvio(s) encontrados</p>' +
       '<div class="ml-auto flex items-center gap-2">' +
         '<select class="campo w-52 py-1.5" onchange="E.listaOrdem=this.value;carregarAba(true)">' +
@@ -3223,14 +4075,14 @@ function telaLista() {
         return '<tr class="cursor-pointer" onclick="abrirCard(\'' + esc(d.codigo) + '\')">' +
           '<td class="font-mono text-xs">' + esc(d.codigo) + '</td>' +
           '<td class="max-w-md truncate font-medium">' + esc(d.titulo) + '</td>' +
-          '<td><span class="pilula" style="background:' + esc(corClara(d.fase.cor)) + ';color:' + esc(d.fase.cor) + '">' + esc(d.fase.nome) + '</span></td>' +
+          '<td><span class="pilula" style="background:' + esc(corClara(d.fase.cor)) + ';color:' + esc(corLetra(d.fase.cor)) + '">' + esc(d.fase.nome) + '</span></td>' +
           '<td>' + esc(d.unidade || '—') + '</td>' +
           '<td class="max-w-[180px] truncate">' + esc(d.categoria || '—') + '</td>' +
           '<td>' + esc(d.criticidade || '—') + '</td>' +
           '<td class="whitespace-nowrap">' + dataHora(d.ocorridoEm) + '</td>' +
           '<td class="whitespace-nowrap">' + dataCurta(d.vencimentoEm) + '</td>' +
-          '<td><span class="pilula ' + (d.fase.final ? 'bg-slate-100 text-slate-600' : d.atrasado ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700') + '">' +
-            (d.fase.final ? 'Concluído' : d.atrasado ? 'Atrasado' : 'No prazo') + '</span></td>' +
+          '<td><span class="pilula ' + (d.fase.final || (!d.atrasado && !d.vencimentoEm) ? 'bg-slate-100 text-slate-600' : d.atrasado ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700') + '">' +
+            (d.fase.final ? 'Concluído' : d.atrasado ? 'Atrasado' : d.vencimentoEm ? 'No prazo' : 'Sem prazo') + '</span></td>' +
           '<td class="text-xs text-paipe-suave">' + d.acoes + ' (' + d.acoesAtrasadas + ' atrasadas)</td>' +
         '</tr>';
       }).join('') : '<tr><td colspan="10" class="py-10 text-center text-paipe-suave">Nenhum desvio com os filtros atuais.</td></tr>') +
@@ -3247,9 +4099,6 @@ function paginacao(pagina, paginas, variavel) {
     '</div>';
 }
 
-function vazio(texto) {
-  return '<div class="grid flex-1 place-items-center"><p class="text-sm text-paipe-suave">' + esc(texto) + '</p></div>';
-}
 
 // ============================= GESTÃO DE AÇÕES ==============================
 
@@ -3387,7 +4236,7 @@ function linhaTempo(dados) {
   };
   var rotulos = [0, Math.floor(dados.length / 2), dados.length - 1].map(function (i) {
     var x = pad + (i / (dados.length - 1)) * (larg - pad * 2);
-    return '<text x="' + x.toFixed(1) + '" y="' + (alt - 8) + '" font-size="10" fill="#64748b" text-anchor="middle">' + dados[i].mes + '</text>';
+    return '<text x="' + x.toFixed(1) + '" y="' + (alt - 8) + '" font-size="10" fill="#64748b" text-anchor="middle">' + rumiMes(dados[i].mes) + '</text>';
   }).join('');
 
   return '<svg viewBox="0 0 ' + larg + ' ' + alt + '" class="w-full" style="max-height:240px">' +
@@ -3418,20 +4267,19 @@ function telaRelatorios() {
       '<div class="mb-4 flex flex-wrap items-center gap-3">' +
         '<button class="botao" onclick="E.relatorioAtual=null;E.relatorioDados=null;carregarAba()">← Relatórios</button>' +
         '<h2 class="text-lg font-semibold">' + esc(d.nome) + '</h2>' +
-        '<span class="text-sm text-paipe-suave">' + num(d.total) + ' registro(s)' + (d.total > d.itens.length ? ' (mostrando ' + d.itens.length + ')' : '') + '</span>' +
-        '<div class="ml-auto"><button class="botao" onclick="exportar(\'' + esc(E.relatorioAtual) + '\')">' + icone('baixar', 15) + ' Exportar para o Google Sheets</button></div>' +
+        '<span class="text-sm text-paipe-suave">' + num(d.total) + ' registro(s)' + (d.total > d.itens.length ? ' (mostrando ' + num(d.itens.length) + '; use os filtros ou exporte para ver o resto)' : '') + '</span>' +
+        '<div class="ml-auto"><button class="botao" onclick="exportar(\'' + esc(E.relatorioAtual) + '\')">' + icone('baixar', 15) + ' Baixar para o Excel</button></div>' +
       '</div>' +
       '<div class="rolagem max-h-[calc(100vh-280px)] overflow-auto rounded-lg border border-paipe-borda bg-white">' +
-        '<table class="tabela text-xs"><thead><tr>' + d.colunas.map(function (c) { return '<th class="whitespace-nowrap">' + esc(c) + '</th>'; }).join('') + '</tr></thead>' +
+        '<table class="tabela rel-tabela text-xs"><thead><tr>' + d.colunas.map(function (c) { return '<th class="whitespace-nowrap">' + esc(c) + '</th>'; }).join('') + '</tr></thead>' +
         '<tbody>' + d.itens.map(function (l) {
-          return '<tr>' + l.map(function (c) {
-            var v = String(c === null || c === undefined ? '' : c);
-            if (/^\d{4}-\d{2}-\d{2}T/.test(v)) v = dataCurta(v);
+          return '<tr>' + l.map(function (c, i) {
+            var v = rumiCelula(d.colunas[i], c);
             return '<td class="max-w-xs truncate" title="' + esc(v) + '">' + esc(v) + '</td>';
           }).join('') + '</tr>';
         }).join('') + '</tbody></table>' +
       '</div>' +
-      '<p class="mt-3 text-xs text-paipe-suave">A exportação respeita os filtros aplicados e abre uma planilha nova no seu Drive — de lá dá para baixar em Excel ou PDF.</p>' +
+      '<p class="mt-3 text-xs text-paipe-suave">O arquivo respeita os filtros aplicados, vai para a pasta de downloads e abre no Excel.</p>' +
       '</div>';
   }
 
@@ -3456,24 +4304,15 @@ function abrirRelatorio(chave) {
   carregarAba();
 }
 
-function exportar(chave) {
-  aviso('Gerando a planilha… isso pode levar alguns segundos.');
-  ocupado(true);
-  chamar('api_exportarRelatorio', chave, filtrosAtivos())
-    .then(function (r) {
-      ocupado(false);
-      aviso('Planilha criada com ' + r.linhas + ' linha(s).', 'ok');
-      window.open(r.url, '_blank');
-    })
-    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
-}
 
 // ============================== MAPA E FLUXO ================================
 
 function telaFluxo(ehMapa) {
   var fases = (E.meta && E.meta.fases) || [];
   var totais = {};
-  if (E.quadro) E.quadro.colunas.forEach(function (c) { totais[c.fase.nome] = c; });
+  var volume = ehMapa ? E.quadroMapa : E.quadro;
+  if (ehMapa && !volume) return vazio('Carregando o mapa…');
+  if (volume) volume.colunas.forEach(function (c) { totais[c.fase.nome] = c; });
 
   return '<div class="rolagem flex-1 overflow-auto p-6">' +
     '<h2 class="text-lg font-semibold">' + (ehMapa ? 'Mapa do processo' : 'Fluxo e regras de transição') + '</h2>' +
@@ -3508,15 +4347,16 @@ function telaFluxo(ehMapa) {
 // ================================= EMAILS ===================================
 
 function telaAlertas() {
+  if (E.erroAba && E.erroAba.aba === 'alertas') return rumiNaoCarregou();
   var podeEditar = E.meta.usuario.podeEditar;
   return '<div class="rolagem flex-1 overflow-y-auto p-6"><div class="mx-auto max-w-4xl">' +
-    '<div class="mb-4 flex items-center gap-3">' +
+    '<div class="cel-quebra mb-4 flex items-center gap-3">' +
       '<h2 class="text-lg font-semibold">Alertas e mensagens</h2>' +
       '<span class="text-sm text-paipe-suave">' + E.notificacoes.length + ' registro(s)</span>' +
       (podeEditar ? '<button class="botao ml-auto" onclick="verificarPrazosAgora()">' + icone('atualizar', 15) + ' Verificar prazos agora</button>' : '') +
     '</div>' +
     (E.notificacoes.length ? '<ul class="space-y-2">' + E.notificacoes.map(function (n) {
-      return '<li class="painel flex items-start gap-3 p-4' + (n.lida ? '' : ' border-l-4 border-l-paipe-azul') + '">' +
+      return '<li class="painel cel-alerta flex items-start gap-3 p-4"' + (n.lida ? '' : ' style="border-left:4px solid #2563eb"') + '>' +
         '<span class="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full ' + (n.tipo === 'ATRASO' ? 'bg-red-100 text-red-600' : 'bg-blue-100 text-blue-600') + '">' + icone('sino', 15) + '</span>' +
         '<div class="min-w-0 flex-1">' +
           '<p class="text-sm font-semibold">' + esc(n.titulo) + '</p>' +
@@ -3578,7 +4418,7 @@ function carregarFormulario() {
     if (!alvo) return;
     alvo.innerHTML = f.campos.map(function (c) {
       return '<li>' + esc(c.rotulo) + (c.obrigatorio ? ' <span class="text-red-500">*</span>' : '') +
-        (c.condicao ? ' <span class="text-xs text-paipe-suave">(aparece quando ' + esc(c.condicao.campo) + ' = ' + esc(c.condicao.valor) + ')</span>' : '') + '</li>';
+        (c.condicao ? ' <span class="text-xs text-paipe-suave">(aparece quando ' + esc(((f.campos.filter(function (x) { return x.id === c.condicao.campo; })[0]) || {}).rotulo || c.condicao.campo) + ' = ' + esc(c.condicao.valor) + ')</span>' : '') + '</li>';
     }).join('');
   });
 }
@@ -3656,8 +4496,9 @@ function telaGerenciar() {
   else if (E.gerenciarSecao === 'modulos') corpo = secaoModulos();
   else if (E.gerenciarSecao === 'lixeira') corpo = secaoLixeira();
   else corpo = secaoAuditoria();
+  if (E.erroAba && E.erroAba.aba === 'gerenciar') corpo = rumiNaoCarregou();
 
-  return '<div class="flex min-h-0 flex-1">' +
+  return '<div class="cel-gerenciar flex min-h-0 flex-1">' +
     '<nav class="w-60 shrink-0 border-r border-paipe-borda bg-white p-3">' +
       rumiSecoesGerenciar().map(function (s) {
         return '<button onclick="irSecao(\'' + s[0] + '\')" class="block w-full rounded-md px-3 py-2 text-left text-sm font-medium transition ' +
@@ -3686,6 +4527,8 @@ function secaoUsuarios(atual) {
         '<p class="mt-2 text-xs text-paipe-suave">A senha provisória é sorteada pelo sistema e aparece aqui uma única vez. ' +
           'A pessoa é obrigada a trocá-la no primeiro acesso.</p>' +
       '</div>' : '') +
+    (atual.papel === 'LEITOR' || atual.papel === 'ANALISTA' ?
+      '<p class="painel p-6 text-center text-sm text-paipe-suave">O seu perfil não vê a lista de usuários. Fale com um administrador.</p>' :
     '<div class="painel overflow-hidden"><table class="tabela"><thead><tr>' +
       '<th>E-mail</th><th>Nome</th><th>Perfil</th><th>Último acesso</th><th>Senha</th><th>Situação</th>' +
       (ehAdmin ? '<th>Ações</th>' : '') + '</tr></thead><tbody>' +
@@ -3694,7 +4537,7 @@ function secaoUsuarios(atual) {
           '<td>' + esc(x.email) + (x.ehVoce ? ' <span class="pilula bg-blue-50 text-paipe-azul">você</span>' : '') + '</td>' +
           '<td>' + esc(x.nome) + '</td>' +
           '<td>' + (ehAdmin && !x.ehVoce && !x.protegido ?
-            '<select class="campo w-44 py-1" onchange="trocarPapel(\'' + esc(x.email) + '\', this.value)">' +
+            '<select class="campo w-44 py-1" onchange="trocarPapel(' + rumiArg(x.email) + ', this.value)">' +
             rumiPapeis(['ADMIN', 'GESTOR', 'ANALISTA', 'LEITOR']).map(function (p) {
               return '<option' + (x.papel === p ? ' selected' : '') + '>' + p + '</option>';
             }).join('') + '</select>' : esc(x.papel)) + '</td>' +
@@ -3706,7 +4549,7 @@ function secaoUsuarios(atual) {
           (ehAdmin ? '<td class="whitespace-nowrap">' + (x.protegido ? '' : acoesUsuario(x)) + '</td>' : '') +
         '</tr>';
       }).join('') +
-    '</tbody></table></div>' +
+    '</tbody></table></div>') +
     (ehAdmin ?
       '<p class="mt-4 rounded-md border border-paipe-borda bg-slate-50 p-4 text-xs text-paipe-suave">' +
         '<b>Bloquear</b> tira o acesso na hora, inclusive de quem está com o sistema aberto, e mantém o histórico da pessoa nos cards. ' +
@@ -3725,16 +4568,16 @@ function acoesUsuario(x) {
   // "Gerar senha" não aparece para você mesmo: sortear a própria senha
   // encerraria esta sessão antes de a senha chegar à tela. Para a sua, o
   // caminho é o menu do avatar > Trocar minha senha.
-  return (x.ehVoce ? '' :
-    '<button class="botao px-2 py-1 text-xs" onclick="gerarSenha(\'' + esc(x.email) + '\')" ' +
+  return (x.ehVoce || !x.ativo ? '' :
+    '<button class="botao px-2 py-1 text-xs" onclick="gerarSenha(' + rumiArg(x.email) + ')" ' +
       'title="Sorteia uma senha provisória nova e encerra as sessões abertas">' + icone('usuario', 13) + ' Gerar senha</button> ') +
     (x.temSenha ?
-      '<button class="botao px-2 py-1 text-xs" onclick="encerrarSessoes(\'' + esc(x.email) + '\')" ' +
+      '<button class="botao px-2 py-1 text-xs" onclick="encerrarSessoes(' + rumiArg(x.email) + ')" ' +
         'title="' + (x.ehVoce ? 'Sai de todos os aparelhos, inclusive deste' : 'Desconecta todos os aparelhos, sem mexer na senha') +
         '">' + icone('fechar', 13) + ' Encerrar sessões</button> ' : '') +
     (x.ehVoce ? '' : (x.ativo ?
-      '<button class="botao px-2 py-1 text-xs text-red-700" onclick="alternarAtivo(\'' + esc(x.email) + '\', false)">Bloquear</button>' :
-      '<button class="botao px-2 py-1 text-xs" onclick="alternarAtivo(\'' + esc(x.email) + '\', true)">Reativar</button>'));
+      '<button class="botao px-2 py-1 text-xs text-red-700" onclick="alternarAtivo(' + rumiArg(x.email) + ', false)">Bloquear</button>' :
+      '<button class="botao px-2 py-1 text-xs" onclick="alternarAtivo(' + rumiArg(x.email) + ', true)">Reativar</button>'));
 }
 
 /**
@@ -3743,7 +4586,7 @@ function acoesUsuario(x) {
  */
 function caixaSenhaGerada() {
   var g = E.senhaGerada;
-  return '<div class="painel mb-4 border-l-4 border-l-emerald-500 p-4">' +
+  return '<div class="painel mb-4 p-4" style="border-left:4px solid #10b981">' +
     '<div class="flex items-start gap-3">' +
       '<div class="min-w-0 flex-1">' +
         '<p class="text-sm font-semibold">Senha provisória de ' + esc(g.email) + '</p>' +
@@ -3767,19 +4610,6 @@ function copiarSenha() {
   aviso('Copie a senha com Ctrl+C: ' + texto, 'info');
 }
 
-function salvarUsuario() {
-  var email = el('novoEmail').value.trim();
-  if (!email || email.indexOf('@') < 0) return aviso('Informe um e-mail válido.', 'erro');
-  var dados = { email: email, nome: el('novoNome').value, papel: el('novoPapel').value };
-  ocupado(true);
-  chamar('api_salvarUsuario', dados)
-    .then(function (r) {
-      if (r && r.senha) E.senhaGerada = { email: email.toLowerCase(), senha: r.senha };
-      aviso(r && r.criado ? 'Usuário cadastrado.' : 'Usuário atualizado.', 'ok');
-      return carregarAba();
-    })
-    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
-}
 
 function trocarPapel(email, papel) {
   ocupado(true);
@@ -3844,7 +4674,7 @@ function secaoFases() {
       '<th>Fase</th><th>Ordem</th><th>SLA (dias)</th><th>Final</th><th>Descrição</th>' +
       (ehAdmin ? '<th></th>' : '') + '</tr></thead><tbody>' +
       ((E.meta && E.meta.fases) || []).map(function (f, n) {
-        return '<tr><td><span class="pilula" style="background:' + esc(corClara(f.cor)) + ';color:' + esc(f.cor) + '">' + esc(f.nome) + '</span></td>' +
+        return '<tr><td><span class="pilula" style="background:' + esc(corClara(f.cor)) + ';color:' + esc(corLetra(f.cor)) + '">' + esc(f.nome) + '</span></td>' +
           '<td>' + f.ordem + '</td>' +
           '<td>' + (ehAdmin ?
             '<input class="campo w-24 py-1" id="sla' + n + '" type="number" min="1" max="3650" step="1" ' +
@@ -3854,7 +4684,7 @@ function secaoFases() {
           '<td class="text-xs text-paipe-suave">' + (ehAdmin ?
             '<input class="campo py-1 text-xs" id="desc' + n + '" value="' + esc(f.descricao || '') + '" />' :
             esc(f.descricao || '')) + '</td>' +
-          (ehAdmin ? '<td><button class="botao px-2 py-1 text-xs" onclick="salvarFase(\'' + esc(f.nome) + '\', ' + n + ')">Salvar</button></td>' : '') +
+          (ehAdmin ? '<td><button class="botao px-2 py-1 text-xs" onclick="salvarFase(' + rumiArg(f.nome) + ', ' + n + ')">Salvar</button></td>' : '') +
           '</tr>';
       }).join('') + '</tbody></table></div>' +
     '<h3 class="mb-2 mt-6 text-sm font-semibold">Transições</h3>' +
@@ -3935,25 +4765,7 @@ var ABAS_DETALHE = [
   ['interacoes', 'Comentários, e-mails e anexos']
 ];
 
-function abrirCard(codigo) {
-  if (event) event.stopPropagation();
-  E.cardAberto = codigo;
-  E.detalhe = null;
-  E.detalheAba = 'inicial';
-  E.editando = false;
-  E.rascunho = {};
-  desenharDetalhe();
-  chamar('api_desvio', codigo)
-    .then(function (d) { E.detalhe = d; desenharDetalhe(); })
-    .catch(function (e) { aviso(e.message, 'erro'); fecharCard(); });
-}
 
-function fecharCard() {
-  E.cardAberto = null;
-  E.detalhe = null;
-  el('camada').innerHTML = '';
-  carregarAba();
-}
 
 /* Esc fecha o painel do card, como em qualquer janela sobreposta. */
 document.addEventListener('keydown', function (ev) {
@@ -4039,7 +4851,7 @@ function campoSimNao(rotulo, campo, comNaoSei) {
   var opcoes = comNaoSei === false ? ['Sim', 'Não'] : ['Sim', 'Não', 'Não sei'];
   var corpo = E.editando
     ? '<div class="flex gap-2">' + opcoes.map(function (o) {
-        return '<button type="button" onclick="campoRascunho(\'' + campo + '\', \'' + o + '\');desenharDetalhe()" ' +
+        return '<button type="button" onclick="campoRascunho(\'' + campo + '\', \'' + o + '\');rumiMantendoRolagem(desenharDetalhe)" ' +
           'class="rounded-md border px-3 py-1.5 text-sm font-medium transition ' +
           (v === o ? 'border-paipe-azul bg-blue-50 text-paipe-azul' : 'border-paipe-borda bg-white hover:bg-slate-50') + '">' + o + '</button>';
       }).join('') + '</div>'
@@ -4047,15 +4859,6 @@ function campoSimNao(rotulo, campo, comNaoSei) {
   return '<div><label class="rotulo">' + rotulo + '</label>' + corpo + '</div>';
 }
 
-function campoData(rotulo, campo, comHora) {
-  var v = valorCampo(campo);
-  var paraInput = paraIso(v).slice(0, comHora ? 16 : 10);
-  var corpo = E.editando
-    ? '<input type="' + (comHora ? 'datetime-local' : 'date') + '" class="campo" value="' + esc(paraInput) + '" ' +
-      'onchange="campoRascunho(\'' + campo + '\', paraIso(this.value))" />'
-    : '<p class="rounded-md bg-slate-50 px-3 py-2 text-sm text-slate-700">' + (comHora ? dataHora(v) : dataCurta(v)) + '</p>';
-  return '<div><label class="rotulo">' + rotulo + '</label>' + corpo + '</div>';
-}
 
 // ------------------------------- abas do card -------------------------------
 
@@ -4111,10 +4914,10 @@ function abaRca() {
 function abaEficacia() {
   return secao('Avaliação de eficácia e conclusão', '',
     campoData('Prazo Final de Conclusão do Plano', 'prazoFinalPlano') +
-    campoTexto('Status do Plano de Ação', 'statusPlano') +
+    rumiSoLeitura('Status do Plano de Ação', valorCampo('statusPlano')) +
     campoTexto('Resultado da avaliação de eficácia', 'resultadoEficacia', { total: true, linhas: 4 }) +
     campoSimNao('Concluído com alerta?', 'concluidoComAlerta', false) +
-    campoData('Concluído em', 'concluidoEm', true));
+    rumiSoLeitura('Concluído em', dataHora(valorCampo('concluidoEm'))));
 }
 
 function abaHistorico(d) {
@@ -4124,7 +4927,7 @@ function abaHistorico(d) {
       var fase = ((E.meta.fases || []).filter(function (f) { return f.nome === h.fase; })[0]) || { cor: '#64748b' };
       return '<li class="mb-5 relative">' +
         '<span class="absolute -left-[27px] mt-1.5 grid h-3.5 w-3.5 place-items-center rounded-full border-2 border-white" style="background:' + esc(fase.cor) + '"></span>' +
-        '<p class="text-sm font-semibold">' + esc(h.fase) + '</p>' +
+        '<p class="text-sm font-semibold">' + esc(rumiNomeFase(h.fase)) + '</p>' +
         '<p class="text-xs text-paipe-suave">Entrou em ' + dataHora(h.entradaEm) +
           (h.saidaEm ? ' · saiu em ' + dataHora(h.saidaEm) : ' · permanece nesta fase') +
           (h.duracaoDias !== null && h.duracaoDias !== undefined && h.duracaoDias !== '' ? ' · ' + num(h.duracaoDias, 2) + ' dia(s)' : '') +
@@ -4141,7 +4944,7 @@ function abaHistorico(d) {
 function abaPlano(d) {
   var podeEditar = E.meta.usuario.podeEditar;
   var lista = d.acoes.map(function (a) {
-    var atrasada = !a.concluidoEm && a.prazo && new Date(a.prazo) < new Date();
+    var atrasada = rumiAcaoAtrasada(a);
     return '<article class="painel p-4">' +
       '<header class="mb-2 flex flex-wrap items-center gap-2">' +
         '<span class="grid h-6 w-6 place-items-center rounded-full bg-slate-100 text-xs font-bold">' + a.seq + '</span>' +
@@ -4179,7 +4982,7 @@ function info(rotulo, valor, total) {
     '<dd class="whitespace-pre-line text-slate-700">' + (esc(valor) || '—') + '</dd></div>';
 }
 
-function editarAcao(seq) {
+function rumiMontarAcao(seq) {
   var a = seq ? E.detalhe.acoes.filter(function (x) { return x.seq === seq; })[0] : {};
   a = a || {};
   var campo = function (id, rotulo, tipo, valor, extra) {
@@ -4195,7 +4998,7 @@ function editarAcao(seq) {
     }
     if (tipo === 'date') {
       return '<div><label class="rotulo">' + rotulo + '</label><input type="date" class="campo" id="ac_' + id + '" value="' +
-        paraIso(valor).slice(0, 10) + '" /></div>';
+        rumiDia(valor) + '" /></div>';
     }
     return '<div><label class="rotulo">' + rotulo + '</label><input class="campo" id="ac_' + id + '" value="' + esc(valor) + '" /></div>';
   };
@@ -4215,69 +5018,16 @@ function editarAcao(seq) {
       campo('evidencia', 'Evidência', 'textarea', a.evidencia || '', 2) +
     '</div>' +
     '<div class="mt-3 flex justify-end gap-2">' +
-      '<button class="botao" onclick="document.getElementById(\'editorAcao\').innerHTML=\'\'">Cancelar</button>' +
+      '<button class="botao" onclick="rumiFecharEditorAcao()">Cancelar</button>' +
       '<button class="botao-primario" onclick="salvarAcao(' + (seq || 0) + ')">Salvar ação</button>' +
     '</div></section>';
 }
 
-function salvarAcao(seq) {
-  var v = function (id) { var e = el('ac_' + id); return e ? e.value : ''; };
-  var dados = {
-    seq: seq || '', possivelCausa: v('possivelCausa'), acao: v('acao'), tipo: v('tipo'),
-    responsaveis: v('responsaveis'), prazo: v('prazo'), concluidoEm: v('concluidoEm'),
-    investimento: v('investimento'), valorInvestimento: v('valorInvestimento'),
-    comentarios: v('comentarios'), evidencia: v('evidencia')
-  };
-  ocupado(true);
-  chamar('api_salvarAcao', E.cardAberto, dados)
-    .then(function () { ocupado(false); aviso('Ação salva.', 'ok'); return recarregarDetalhe(); })
-    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
-}
 
-function excluirAcao(seq) {
-  if (!confirm('Excluir a ação ' + seq + '?\n\nO conteúdo dela fica guardado na trilha de auditoria.')) return;
-  chamar('api_excluirAcao', E.cardAberto, seq)
-    .then(function () { aviso('Ação excluída.', 'ok'); return recarregarDetalhe(); })
-    .catch(function (e) { aviso(e.message, 'erro'); });
-}
 
-function recarregarDetalhe() {
-  return chamar('api_desvio', E.cardAberto).then(function (d) {
-    E.detalhe = d;
-    E.rascunho = {};
-    desenharDetalhe();
-  });
-}
 
-function salvarDesvio() {
-  if (!Object.keys(E.rascunho).length) { alternarEdicao(false); return; }
-  ocupado(true);
-  chamar('api_salvarDesvio', E.cardAberto, E.rascunho)
-    .then(function (r) {
-      ocupado(false);
-      aviso(r.alteracoes + ' campo(s) salvo(s).', 'ok');
-      E.editando = false;
-      return recarregarDetalhe();
-    })
-    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
-}
 
-function moverDaTela(fase) {
-  var justificativa = prompt('Justificativa (opcional) para mover o card para "' + fase + '":', '');
-  if (justificativa === null) return;
-  ocupado(true);
-  chamar('api_moverFase', E.cardAberto, fase, justificativa)
-    .then(function () { ocupado(false); aviso('Card movido para ' + fase + '.', 'ok'); return recarregarDetalhe(); })
-    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
-}
 
-function comentar() {
-  var campo = el('novoComentario');
-  if (!campo || !campo.value.trim()) return;
-  chamar('api_comentar', E.cardAberto, campo.value)
-    .then(function () { aviso('Comentário registrado.', 'ok'); return recarregarDetalhe(); })
-    .catch(function (e) { aviso(e.message, 'erro'); });
-}
 
 // ============================== NOVO DESVIO =================================
 
@@ -4304,7 +5054,7 @@ function abrirNovoDesvio() {
         '<div class="md:col-span-2"><label class="rotulo">Título <span class="text-red-500">*</span></label><input class="campo" id="nd_titulo" /></div>' +
         '<div class="md:col-span-2"><label class="rotulo">Descrição do Desvio <span class="text-red-500">*</span></label><textarea class="campo" rows="5" id="nd_descricao"></textarea></div>' +
         '<div><label class="rotulo">Responsável pelo preenchimento</label><input class="campo" id="nd_responsavelPreenchimento" value="' + esc(E.meta.usuario.nome) + '" /></div>' +
-        '<div><label class="rotulo">Data e hora da ocorrência <span class="text-red-500">*</span></label><input type="datetime-local" class="campo" id="nd_ocorridoEm" /></div>' +
+        '<div><label class="rotulo">Data e hora da ocorrência <span class="text-red-500">*</span></label><input type="datetime-local" max="9999-12-31T23:59" class="campo" id="nd_ocorridoEm" /></div>' +
       '</div></section>' +
       '<section class="painel p-4"><h3 class="mb-3 text-sm font-semibold">Classificação</h3><div class="grid gap-4 md:grid-cols-2">' +
         sel('unidade', 'Unidade', m.unidades, true) + sel('area', 'Área', m.areas, true) +
@@ -4323,7 +5073,7 @@ function abrirNovoDesvio() {
         sel('unidadeMedida', 'Unidade de medida', m.unidadesMedida) +
       '</div></section>' +
       '<div class="flex justify-end gap-2 pb-6">' +
-        '<button class="botao" onclick="fecharCard()">Cancelar</button>' +
+        '<button class="botao" onclick="rumiFecharJanela(\'fecharCard\')">Cancelar</button>' +
         '<button class="botao-primario" onclick="criarDesvio()">Criar desvio</button>' +
       '</div>' +
     '</div>');
@@ -4338,6 +5088,7 @@ function criarDesvio() {
     var e = el('nd_' + c);
     if (e && e.value) dados[c] = c === 'ocorridoEm' ? paraIso(e.value) : e.value;
   });
+  if (rumiDataIncompleta(el('camada'))) return;
   ocupado(true);
   chamar('api_criarDesvio', dados)
     .then(function (r) {
@@ -4472,6 +5223,9 @@ function fmIniciar() {
 
 function telaCentral(interno) {
   window.RUMI_NA_SESSAO = false;
+  window.RUMI_NA_ENTRADA = true;
+  window.RUMI_VEZ = (window.RUMI_VEZ || 0) + 1;
+  rumiCarga++;
   document.getElementById('raiz').innerHTML =
     '<div class="grid min-h-screen place-items-center px-4" style="background:linear-gradient(135deg,#f1f5f9,#e2e8f0)">' +
     '<div class="painel w-full max-w-sm p-7">' + interno + '</div></div>';
@@ -4541,8 +5295,8 @@ function mostrarTrocaSenha(obrigatoria) {
   telaCentral(
     '<p class="text-xl font-semibold">' + (obrigatoria ? 'Crie sua senha' : 'Trocar senha') + '</p>' +
     '<p class="mb-5 text-sm text-paipe-suave">' +
-      (obrigatoria ? 'Este é o seu primeiro acesso. Escolha uma senha só sua.' : 'Escolha uma nova senha de pelo menos 8 caracteres.') + '</p>' +
-    '<label class="rotulo">Senha atual</label>' +
+      (obrigatoria ? 'Você entrou com uma senha provisória. Crie uma senha só sua.' : 'Escolha uma nova senha de pelo menos 8 caracteres.') + '</p>' +
+    '<label class="rotulo">' + (obrigatoria ? 'Senha provisória que você recebeu' : 'Senha atual') + '</label>' +
     '<input class="campo mb-3" id="tsAtual" type="password" autocomplete="current-password" />' +
     '<label class="rotulo">Nova senha</label>' +
     '<input class="campo mb-3" id="tsNova" type="password" autocomplete="new-password" />' +
@@ -4550,7 +5304,7 @@ function mostrarTrocaSenha(obrigatoria) {
     '<input class="campo mb-4" id="tsRepete" type="password" autocomplete="new-password" />' +
     '<p id="loginErro" class="mb-3 hidden rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"></p>' +
     '<button class="botao-primario w-full justify-center" id="tsBotao">Salvar senha</button>' +
-    (obrigatoria ? '' : '<button class="botao mt-2 w-full justify-center" onclick="iniciar()">Cancelar</button>')
+    (obrigatoria ? '<button class="botao mt-2 w-full justify-center" onclick="sair()">Voltar para a entrada</button>' : '<button class="botao mt-2 w-full justify-center" onclick="iniciar()">Cancelar</button>')
   );
   document.getElementById('tsBotao').addEventListener('click', function () {
     var nova = document.getElementById('tsNova').value;
@@ -4563,6 +5317,7 @@ function mostrarTrocaSenha(obrigatoria) {
       .then(function (r) {
         // trocar a senha encerra as sessões antigas, inclusive esta; o servidor
         // devolve um token novo para quem acabou de trocar não cair fora
+        if (document.getElementById('loginBotao')) { aviso('Senha alterada. Entre com a senha nova.', 'ok'); return; }
         if (r && r.token) guardarToken(r.token);
         aviso('Senha alterada.', 'ok');
         iniciar();
@@ -4578,9 +5333,11 @@ function mostrarTrocaSenha(obrigatoria) {
 
 function sair() {
   guardarToken(null);
+  window.RUMI_NA_SESSAO = false;
   window.RUMI_DONO_DA_TELA = null;
   E.menuConta = false;
   mostrarLogin('');
+  rumiEsquecerTextos();
 }
 
 /*
