@@ -124,6 +124,9 @@
   }
 
   /* tela média (tablet, celular deitado): abas e tabelas rolam em vez de alargar a página ou esconder coluna */
+  /* tabela mais larga que a tela rola dentro do quadro dela, em qualquer tamanho */
+  #raiz .painel.overflow-hidden { overflow-x: auto; }
+
   @media (max-width: 1099px) {
     #raiz .cel-abas { display: flex; flex: 1 1 0%; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
     #raiz .cel-abas::-webkit-scrollbar { display: none; }
@@ -337,6 +340,7 @@ var ARGUMENTOS_API = {
   api_pipefyComentar: ['codigo', 'texto'], api_pipefyMover: ['codigo', 'fase'],
   api_pipefySalvarCampos: ['codigo', 'alteracoes'], api_pipefyCriarCard: ['pipe', 'titulo'],
   api_salvarBaseAnexos: ['url'], api_nomesUsuarios: [],
+  api_horasConferidas: [], api_conferirHoras: [], api_horaCerta: ['codigo'],
   api_excluirDesvio: ['codigo'], api_pipefyExcluirCard: ['codigo'],
   api_lixeira: [], api_restaurarLixeira: ['id'],
   api_anexarArquivo: ['codigo', 'nome', 'tipo', 'base64'], api_baixarArquivo: ['id'], api_excluirAnexo: ['id'],
@@ -497,18 +501,6 @@ function dataHora(v) {
 var MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
 
-function distancia(v) {
-  var d = paraData(v);
-  if (!d) return '';
-  var dif = Math.round((Date.now() - d.getTime()) / 86400000);
-  if (dif === 0) return 'hoje';
-  var n = Math.abs(dif);
-  if (n < 30) return (dif > 0 ? 'há ' : 'em ') + n + ' dia' + (n > 1 ? 's' : '');
-  var m = Math.round(n / 30);
-  if (m < 12) return (dif > 0 ? 'há ' : 'em ') + m + (m > 1 ? ' meses' : ' mês');
-  var a = Math.round(n / 365);
-  return (dif > 0 ? 'há ' : 'em ') + a + ' ano' + (a > 1 ? 's' : '');
-}
 
 function num(v, casas) {
   if (v === null || v === undefined || isNaN(v)) return '—';
@@ -527,10 +519,10 @@ function aviso(texto, tipo) {
   var caixa = el('avisos');
   var div = document.createElement('div');
   div.className = 'rounded-md px-4 py-2.5 text-sm shadow-cardHover ' +
-    (tipo === 'erro' ? 'bg-red-600 text-white' : tipo === 'ok' ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-white');
+    (tipo === 'erro' ? 'bg-red-600 text-white' : tipo === 'ok' ? 'bg-emerald-600 text-white' : tipo === 'alerta' ? 'max-w-md border border-amber-300 bg-amber-50 text-amber-900' : 'bg-slate-800 text-white');
   div.textContent = texto;
   caixa.appendChild(div);
-  setTimeout(function () { div.remove(); }, tipo === 'erro' ? 9000 : 4000);
+  setTimeout(function () { div.remove(); }, tipo === 'erro' ? 9000 : tipo === 'alerta' ? 15000 : 4000);
 }
 
 function ocupado(v) {
@@ -613,10 +605,6 @@ function itensMenuConta(u) {
   return '';
 }
 
-function alternarMenuConta() {
-  E.menuConta = !E.menuConta;
-  desenhar();
-}
 
 function rumiDesenharTela() {
   var u = (E.meta && E.meta.usuario) || { nome: '', papel: 'LEITOR', podeEditar: false };
@@ -675,7 +663,7 @@ function rumiDesenharTela() {
     '</header>' +
     '<main class="flex min-h-0 flex-1 flex-col">' + conteudo() + '</main>';
 
-  el('raiz').innerHTML = html;
+  rumiPorNaTela(html);
   if (E.aba === 'kanban') ligarArrastar();
   if (E.aba === 'pipe') pfLigarArrastar();
   if (E.aba === 'formulario') carregarFormulario();
@@ -718,10 +706,6 @@ function aoBuscar(v) {
   aoBuscar._t = setTimeout(function () { carregarAba(true); }, 450);
 }
 
-function alternarFiltros() {
-  E.filtrosAbertos = !E.filtrosAbertos;
-  desenhar();
-}
 
 
 function definirFiltro(campo, valor) {
@@ -766,8 +750,8 @@ function barraFiltros() {
         .map(function (p) {
           return '<option value="' + p[0] + '"' + ((E.filtros.campoData || 'ocorridoEm') === p[0] ? ' selected' : '') + '>' + p[1] + '</option>';
         }).join('') + '</select></div>' +
-    '<div><label class="rotulo">De</label><input type="date" class="campo w-36 py-1.5" value="' + esc(E.filtros.de || '') + '" onchange="definirFiltro(\'de\', this.value)" /></div>' +
-    '<div><label class="rotulo">Até</label><input type="date" class="campo w-36 py-1.5" value="' + esc(E.filtros.ate || '') + '" onchange="definirFiltro(\'ate\', this.value)" /></div>' +
+    '<div><label class="rotulo">De</label><input type="date" class="campo w-36 py-1.5" value="' + esc(E.filtros.de || '') + '" onchange="rumiFiltroData(\'de\', this)" onblur="rumiFiltroData(\'de\', this, true)" /></div>' +
+    '<div><label class="rotulo">Até</label><input type="date" class="campo w-36 py-1.5" value="' + esc(E.filtros.ate || '') + '" onchange="rumiFiltroData(\'ate\', this)" onblur="rumiFiltroData(\'ate\', this, true)" /></div>' +
     (ativos ? '<button class="botao" onclick="limparFiltros()">' + icone('fechar', 14) + ' Limpar (' + ativos + ')</button>' : '') +
     '</div>';
 }
@@ -798,6 +782,7 @@ function iniciar() {
       E.notificacoes = n || [];
       window.RUMI_NA_SESSAO = true;
       window.RUMI_NA_ENTRADA = false;
+      rumiEsquecerPessoaAnterior();
       desenhar();
       if (typeof rumiReabrirJanela === 'function') rumiReabrirJanela();
       return carregarAba();
@@ -1094,7 +1079,7 @@ function pfBarraFiltros() {
       '<option value="">Todas</option>' + situacoes.map(function (s) {
         return '<option' + (E.pf.situacao === s ? ' selected' : '') + '>' + s + '</option>';
       }).join('') + '</select></div>' +
-    '<div><label class="rotulo">Responsável</label><input class="campo w-44 py-1.5" value="' + esc(E.pf.resp) + '" placeholder="Nome" onchange="pfFiltro(\'resp\', this.value)" /></div>' +
+    '<div><label class="rotulo">Responsável</label><input class="campo w-44 py-1.5" value="' + esc(E.pf.resp) + '" placeholder="Nome" oninput="pfFiltrarResp(this.value)" /></div>' +
     (E.pf.fase || E.pf.situacao || E.pf.resp || E.pf.busca ? '<button class="botao" onclick="pfLimpar()">' + icone('fechar', 14) + ' Limpar filtros</button>' : '') +
   '</div>';
 }
@@ -1173,10 +1158,19 @@ function pfQuadro(lista, p) {
   }).join('') + '</div>';
 }
 
+/** Filtra enquanto a pessoa digita: ao sair do campo nada é refeito, e o clique seguinte vale. */
+function pfFiltrarResp(v) {
+  E.pf.resp = v;
+  E.pf.pagina = 1;
+  E.pf.porFase = {};
+  clearTimeout(pfFiltrarResp._t);
+  pfFiltrarResp._t = setTimeout(function () { if (ehModoPipe()) desenhar(); }, 200);
+}
+
 function pfMais(nome) {
   if (window.event) window.event.stopPropagation();
   E.pf.porFase[nome] = (E.pf.porFase[nome] || PF_POR_COLUNA) + PF_POR_COLUNA;
-  pfAtualizarResultados();
+  rumiComRolagem(pfAtualizarResultados);
 }
 
 function pfSelo(s) {
@@ -1302,7 +1296,7 @@ function pfLigarArrastar() {
 function pfMoverCard(cod, destino) {
   ocupado(true);
   chamar('api_pipefyMover', cod, destino)
-    .then(function () {
+    .then(function (r) {
       ocupado(false);
       var p = pfPipeAtual();
       (E.pf.cards || []).forEach(function (c) {
@@ -1311,8 +1305,8 @@ function pfMoverCard(cod, destino) {
           c.situacao = rumiSituacaoAoMover(c, destino, p && pfFaseFinal(p, destino));
         }
       });
-      aviso('Card movido para ' + destino + '.');
-      pfAtualizarResultados();
+      rumiAvisarMovido(destino, r);
+      rumiComRolagem(pfAtualizarResultados);
     })
     .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
 }
@@ -1362,9 +1356,14 @@ function pfNovoCard() {
   chamar('api_pipefyCriarCard', p.id, titulo.trim())
     .then(function (r) {
       ocupado(false);
+      if (rumiJanelaAberta()) {
+        aviso('Card "' + titulo.trim() + '" criado. Ele está na primeira fase do quadro.', 'ok');
+        E.pf.cardsDe = null;
+        return;
+      }
       aviso('Card criado.');
       // o card novo já abre pronto para preencher os campos
-      return carregarPipes().then(function () { desenhar(); abrirCardPipefy(r.codigo, true); });
+      return carregarPipes().then(function () { desenhar(); if (!rumiJanelaAberta()) abrirCardPipefy(r.codigo, true); });
     })
     .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
 }
@@ -1451,7 +1450,7 @@ function abrirCardPipefy(codigo, editar, aoFalhar) {
     .then(function (d) {
       if (!E.pfCard || E.pfCard.codigo !== String(codigo)) return;
       E.pfCard.dados = d;
-      if (editar === true && d.podeEditar) E.pfCard.editando = true;
+      if (editar === true && d.podeEditar && !d.card.desvio) E.pfCard.editando = true;
       desenharCardPipefy();
     })
     .catch(function (e) {
@@ -1463,9 +1462,15 @@ function abrirCardPipefy(codigo, editar, aoFalhar) {
 
 function fecharCardPipefy(recarregar) {
   if (E.pfCard) delete E.textos['P' + E.pfCard.codigo];
+  var mudou = !!(E.pfCard && E.pfCard.mudou);
   E.pfCard = null;
   el('camada').innerHTML = '';
-  if (E.cardAberto && typeof desenharDetalhe === 'function') { desenharDetalhe(); return; }
+  if (E.cardAberto && typeof desenharDetalhe === 'function') {
+    desenharDetalhe();
+    // comentário ou anexo feito nos dados originais também é do desvio
+    if (mudou) recarregarDetalhe().catch(function (e) { aviso(e.message, 'erro'); });
+    return;
+  }
   if (ehModoPipe() && (recarregar || E.pf.cardsDe === null)) carregarAba();
 }
 
@@ -1520,7 +1525,7 @@ function rumiDesenharCard() {
       '<span class="rounded px-1.5 py-0.5 text-[13px] font-semibold" style="background:' + esc(corClara(fase.cor || '#64748b')) + ';color:' + esc(corLetra(fase.cor || '#64748b')) + '">' + esc(c.fase) + '</span>' +
     '</div><div class="flex flex-col gap-4 p-5">' +
       pfAbaCampos(d, function (f) { return f === c.fase; }, false, '<p class="text-sm text-paipe-suave">Esta fase não tem campos próprios.' +
-        (d.podeEditar ? ' Use <b>Editar campos</b> para preencher os campos do card.' : '') + '</p>', true) +
+        (d.podeEditar && !c.desvio ? ' Use <b>Editar campos</b> para preencher os campos do card.' : '') + '</p>', true) +
     '</div>';
 
   // ---- direita
@@ -1529,23 +1534,26 @@ function rumiDesenharCard() {
       rumiBotaoLink() +
       '<button class="rounded p-1.5 hover:bg-slate-100" title="Fechar (Esc)" onclick="rumiFecharJanela(\'fecharCardPipefy\')">' + icone('fechar', 18) + '</button>' +
     '</div><div class="flex flex-col gap-5 p-4">' +
-      (d.podeEditar ? '<div class="flex gap-2">' + (st.editando
+      (c.desvio ? '<p class="rounded-md bg-slate-50 p-3 text-xs text-paipe-suave">Cópia original do Pipefy, só para consulta. Para mudar ou excluir, use a tela do desvio.</p>' : '') +
+      (d.podeEditar && !c.desvio ? '<div class="flex gap-2">' + (st.editando
         ? '<button class="botao flex-1 justify-center" onclick="pfEditar(false)">Cancelar</button><button class="botao-primario flex-1 justify-center" onclick="pfSalvar()">Salvar</button>'
         : '<button class="botao w-full justify-center" onclick="pfEditar(true)">' + icone('lapis', 15) + ' Editar campos</button>') + '</div>' : '') +
-      (podeMover ? '<div><p class="mb-2 text-sm font-semibold">Mover card para fase</p>' + rumiBotoesMover(d.fases, c.fase, 'pfMover') + '</div>' : '') +
+      (podeMover ? '<div><p class="mb-2 text-sm font-semibold">Mover card para fase</p>' + rumiAvisoObrigatorios(d) + rumiBotoesMover(d.fases, c.fase, 'pfMover') + '</div>' : '') +
       '<div class="space-y-3 text-xs">' +
         (c.responsaveis ? '<div><p class="rotulo">Responsáveis</p><p class="text-sm">' + esc(c.responsaveis) + '</p></div>' : '') +
         (c.vencimento ? '<div><p class="rotulo">Vencimento</p><p class="text-sm">' + dataHora(c.vencimento) + '</p></div>' : '') +
         (c.finalizadoEm ? '<div><p class="rotulo">Finalizado em</p><p class="text-sm">' + dataHora(c.finalizadoEm) + '</p></div>' : '') +
         (c.atualizadoEm ? '<div><p class="rotulo">Atualizado em</p><p class="text-sm">' + dataHora(c.atualizadoEm) + '</p></div>' : '') +
       '</div>' +
-      (d.podeEditar && !st.editando ? rumiBotaoExcluir('pfExcluirCard()', 'Excluir card') : '') +
+      (d.podeEditar && !c.desvio && !st.editando ? rumiBotaoExcluir('pfExcluirCard()', 'Excluir card') : '') +
     '</div>';
 
   el('camada').innerHTML = rumiJanela(esq, meio, dir, 'fecharCardPipefy');
 }
 
 function pfAbrirDesvio(codigo) {
+  if (rumiAlteracoesPendentes() &&
+      !confirm('Você tem alterações que ainda não foram salvas.\n\nAbrir o desvio mesmo assim e perder o que digitou?')) return;
   E.pfCard = null;
   el('camada').innerHTML = '';
   abrirCard(codigo);
@@ -1555,7 +1563,17 @@ function pfValorRascunho(id, original) {
   return E.pfCard.rascunho[id] !== undefined ? E.pfCard.rascunho[id] : original;
 }
 function pfRascunho(id, v) { E.pfCard.rascunho[id] = v; }
-function pfEditar(ligar) { E.pfCard.editando = ligar; if (!ligar) E.pfCard.rascunho = {}; E.pfCard.aba = 'campos'; desenharCardPipefy(); }
+function pfEditar(ligar) {
+  var st = E.pfCard;
+  var seguir = function () {
+    st.editando = ligar;
+    if (!ligar) st.rascunho = {};
+    st.aba = 'campos';
+    desenharCardPipefy();
+  };
+  if (!ligar) { seguir(); return; }
+  rumiVersaoNova('api_pipefyCard', st.codigo, function () { return E.pfCard === st; }, function (d) { if (d) st.dados = d; seguir(); });
+}
 
 function pfSalvar() {
   var st = E.pfCard;
@@ -1569,8 +1587,9 @@ function pfSalvar() {
       aviso('Alterações salvas.', 'ok');
       E.pf.cardsDe = null; // força recarregar o quadro ao fechar: título e etiqueta de Unidade podem ter mudado
       if (E.pfCard !== st) return;
-      if (!rumiTirarEnviados(st.rascunho, enviados)) { st.editando = false; st.aba = 'campos'; }
-      return rumiRecarregarCardAberto();
+      rumiTirarEnviados(st.rascunho, enviados);
+      // os campos só fecham quando o card novo chega, e só se nada novo foi digitado
+      return rumiRecarregarCardAberto(true);
     })
     .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
 }
@@ -1579,9 +1598,9 @@ function pfMover(fase) {
   var st = E.pfCard;
   ocupado(true);
   chamar('api_pipefyMover', st.codigo, fase)
-    .then(function () {
+    .then(function (r) {
       ocupado(false);
-      aviso('Card movido para ' + fase + '.', 'ok');
+      rumiAvisarMovido(fase, r);
       E.pf.cardsDe = null; // força recarregar o quadro ao fechar
       if (E.pfCard === st) return rumiRecarregarCardAberto();
     })
@@ -1653,7 +1672,7 @@ function pfAbaCampos(d, filtroFase, incluirOutros, msgVazio, mostrarVazios) {
       g.itens.map(function (it) {
         var longo = it.f && String(it.f.valor || '').length > 120;
         return '<div class="' + (longo || st.editando && it.def.tipo === 'long_text' ? 'md:col-span-2' : '') + '">' +
-          '<dt class="rotulo">' + esc(it.def.rotulo) + (it.f && it.f.origem === 'APP' && d.card.origem === 'PIPEFY' ? ' <span class="normal-case text-violet-600">· editado no Rumi</span>' : '') + '</dt>' +
+          '<dt class="rotulo">' + esc(it.def.rotulo) + (it.def.obrigatorio ? ' <span class="text-red-500" title="Obrigatório">*</span>' : '') + (it.f && it.f.origem === 'APP' && d.card.origem === 'PIPEFY' ? ' <span class="normal-case text-violet-600">· editado no Rumi</span>' : '') + '</dt>' +
           '<dd class="text-sm">' + (st.editando ? pfEditorCampo(it.def, it.f ? it.f.valor : '')
             : (it.f ? pfValorHtml(it.f) : '<span class="text-paipe-suave">—</span>')) + '</dd></div>';
       }).join('') + '</dl></section>';
@@ -1681,6 +1700,7 @@ function pfComentar() {
       ocupado(false);
       aviso('Comentário registrado.', 'ok');
       E.pf.cardsDe = null; // o contador de comentários do quadro mudou
+      st.mudou = true;
       if (E.pfCard !== st) return;
       rumiLimparComentario('P' + st.codigo, 'pfNovoComentario', enviado);
       return rumiRecarregarCardAberto();
@@ -1817,17 +1837,32 @@ function rumiLerArquivo(arquivo) {
 /** Depois de anexar ou excluir um anexo: recarrega o card aberto, sem sair de onde a pessoa está. */
 /* Não usa as recargas comuns (que zeram a edição): quem estava preenchendo campos
    ou escrevendo um comentário e anexou um arquivo no meio não perde o que digitou. */
-function rumiRecarregarCardAberto() {
+function rumiRecarregarCardAberto(fimDaEdicao) {
   var falhou = function (e) { aviso(e.message, 'erro'); };
   if (E.pfCard) {
-    var cod = E.pfCard.codigo;
-    return chamar('api_pipefyCard', cod).then(function (d) {
-      if (!E.pfCard || E.pfCard.codigo !== cod) return;
-      E.pfCard.dados = d;
+    var st = E.pfCard;
+    var mostrar = function () {
+      if (fimDaEdicao && !Object.keys(st.rascunho).length) { st.editando = false; st.aba = 'campos'; }
       rumiMantendoRolagem(desenharCardPipefy);
+    };
+    return chamar('api_pipefyCard', st.codigo).then(function (d) {
+      if (E.pfCard !== st) return;
+      st.dados = d;
+      mostrar();
+    }, function (e) {
+      if (E.pfCard === st) mostrar();
+      throw new Error('Foi salvo, mas a tela não atualizou. Feche e abra o card. ' + e.message);
     }).catch(falhou);
   }
   if (E.cardAberto) return recarregarDetalhe().catch(falhou);
+}
+
+/** O número de anexos do card mudou também no quadro. */
+function rumiAnexosMudaram() {
+  E.pf.cardsDe = null;
+  if (E.pfCard) E.pfCard.mudou = true;
+  if (!rumiJanelaAberta()) { if (ehModoPipe()) carregarAba(); return; }
+  return rumiRecarregarCardAberto();
 }
 
 /** Envia os arquivos escolhidos, um de cada vez. */
@@ -1852,7 +1887,7 @@ function pfAnexar(entrada, codigo) {
       ocupado(false);
       if (enviados.length) aviso(enviados.length === 1 ? 'Arquivo anexado: ' + enviados[0] + '.' : enviados.length + ' arquivos anexados.', 'ok');
       erros.forEach(function (m) { aviso(m, 'erro'); });
-      if (enviados.length) rumiRecarregarCardAberto();
+      if (enviados.length) rumiAnexosMudaram();
       return;
     }
     rumiLerArquivo(a)
@@ -1950,7 +1985,7 @@ function pfExcluirAnexo(id) {
   if (!confirm('Excluir este anexo do card?\n\nFica registrado quem excluiu. O arquivo vai para a lixeira do Google Drive do Rumi por 30 dias.')) return;
   ocupado(true);
   chamar('api_excluirAnexo', id)
-    .then(function () { ocupado(false); aviso('Anexo excluído.', 'ok'); return rumiRecarregarCardAberto(); })
+    .then(function () { ocupado(false); aviso('Anexo excluído.', 'ok'); return rumiAnexosMudaram(); })
     .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
 }
 
@@ -1961,7 +1996,10 @@ function pfAbaHistorico(d) {
       var f = d.fases.filter(function (x) { return x.nome === h.fase; })[0] || { cor: '#64748b' };
       // ainda nesta fase: conta até agora (o número gravado parou no dia da exportação)
       var dias = h.duracaoDias;
-      if (!h.saidaEm && h.fase === d.card.fase && paraData(h.entradaEm)) dias = (Date.now() - paraData(h.entradaEm).getTime()) / 86400000;
+      // card finalizado: o tempo parou no dia em que ele foi finalizado, e a fase final não conta
+      if (!h.saidaEm && h.fase === d.card.fase && paraData(h.entradaEm)) {
+        dias = f.final ? null : Math.max(0, (paraData(d.card.finalizadoEm) || new Date()).getTime() - paraData(h.entradaEm).getTime()) / 86400000;
+      }
       return '<li class="relative mb-5"><span class="absolute -left-[27px] mt-1.5 h-3.5 w-3.5 rounded-full border-2 border-white" style="background:' + esc(f.cor) + '"></span>' +
         '<p class="text-sm font-semibold">' + esc(rumiNomeFase(h.fase)) + '</p>' +
         '<p class="text-xs text-paipe-suave">Entrou em ' + dataHora(h.entradaEm) + (h.saidaEm ? ' · saiu em ' + dataHora(h.saidaEm) : ' · permanece nesta fase') +
@@ -2039,6 +2077,9 @@ function abaInteracoes(d) {
 }
 
 function secaoEmailsDesvio(d) {
+  if (d.pipefy && d.pipefy.erro) {
+    return '<section class="painel p-4 text-sm" style="border-left:4px solid #f59e0b">Não foi possível ler os e-mails e os anexos agora. Feche o desvio e abra de novo.</section>';
+  }
   var emails = d.emails || [];
   var base = d.pipefy && d.pipefy.baseAnexos;
   return pfAbaEmails(emails, base, d.emailCard) +
@@ -2182,11 +2223,25 @@ function rumiAlteracoesPendentes() {
   return rumiFormAlterado(document.getElementById('camada'));
 }
 
+/** Há alguma janela aberta (card, desvio, criar Rumi, novo desvio)? */
+function rumiJanelaAberta() {
+  return !!(E.pfCard || E.cardAberto || E.novoRumi || (el('camada') && el('camada').innerHTML));
+}
+
+function rumiPendenteNoOriginal() {
+  var st = E.pfCard;
+  rumiGuardarTextos();
+  var t = E.textos['P' + st.codigo];
+  return (st.editando && Object.keys(st.rascunho || {}).length > 0) || !!(t && String(t.coment || '').trim());
+}
+
 /** Fecha a janela (nome = função que fecha), perguntando antes se há algo não salvo. */
 function rumiFecharJanela(nome) {
+  // por cima de um desvio, só conta o que foi digitado nos dados originais: o desvio continua aberto
+  var pendente = nome === 'fecharCardPipefy' && E.pfCard && E.cardAberto ? rumiPendenteNoOriginal : rumiAlteracoesPendentes;
   if (window.RUMI_ENVIANDO_ARQUIVO &&
       !confirm('Ainda há arquivo sendo enviado para este card.\n\nFechar mesmo assim? O envio em andamento pode não ser concluído.')) return;
-  if (rumiAlteracoesPendentes() &&
+  if (pendente() &&
       !confirm('Você tem alterações que ainda não foram salvas.\n\nFechar mesmo assim e perder o que digitou?')) return;
   if (typeof window[nome] === 'function') window[nome]();
 }
@@ -2214,12 +2269,27 @@ function rumiReabrirJanela() {
   rumiLinkAoEntrar();
 }
 
+/**
+ * Entrou outra pessoa nesta aba: nada do que a anterior via, digitou ou filtrou fica.
+ * Roda antes de a tela ser desenhada.
+ */
+function rumiEsquecerPessoaAnterior() {
+  var email = (E.meta && E.meta.usuario && E.meta.usuario.email) || '';
+  if (email && window.RUMI_DONO_DA_TELA === email) return;
+  E.pfCard = null; E.cardAberto = null; E.detalhe = null; E.editando = false; E.rascunho = {}; E.novoRumi = null;
+  E.senhaGerada = null; E.horas = null; E.auditoria = null; E.auditoriaPagina = 1; E.usuarios = null; E.lixeira = null; E.lacunas = null;
+  E.gerenciarSecao = 'usuarios'; E.filtros = {}; E.busca = ''; E.filtrosAbertos = false; E.menuConta = false;
+  E.quadro = null; E.quadroMapa = null; E.lista = null; E.listaPagina = 1; E.listaOrdem = 'recentes'; E.kpi = null; E.acoes = null;
+  E.acoesFiltro = { situacao: 'ATRASADAS', pagina: 1 }; E.relatorioAtual = null; E.relatorioDados = null; E.rumiUsuarios = null;
+  E.pf.fase = ''; E.pf.situacao = ''; E.pf.resp = ''; E.pf.busca = ''; E.pf.pagina = 1; E.pf.porFase = {};
+}
+
 function rumiRestaurarJanela() {
   var email = (E.meta && E.meta.usuario && E.meta.usuario.email) || '';
   var mesmaPessoa = !!email && window.RUMI_DONO_DA_TELA === email;
   window.RUMI_DONO_DA_TELA = email;
   if (!mesmaPessoa) {
-    E.pfCard = null; E.cardAberto = null; E.detalhe = null; E.editando = false; E.rascunho = {};
+    rumiEsquecerPessoaAnterior();
     // cada pessoa vê os seus módulos: nada da lista de quem usou antes fica na tela
     E.pf.pipes = null; E.pf.cards = null; E.pf.cardsDe = null; E.pf.atual = null; E.pf.podeCriar = false;
     E.modulos = null; E.lixeira = null; E.usuarios = null; E.novoRumi = null;
@@ -2232,6 +2302,7 @@ function rumiRestaurarJanela() {
   var novo = E.novoDesvioGuardado;
   E.novoDesvioGuardado = null;
   if (novo) { rumiDevolverNovoDesvio(novo); aviso('Você entrou de novo. O novo desvio voltou como estava; confira e salve.'); return; }
+  if (E.novoRumi) { desenharNovoRumi(); aviso('Você entrou de novo. O Rumi que você estava criando voltou como estava; confira e salve.'); return; }
   if (E.pfCard && E.pfCard.dados) { desenharCardPipefy(); aviso('Você entrou de novo. O card voltou como estava; confira e salve.'); }
   else if (E.cardAberto && E.detalhe) { desenharDetalhe(); aviso('Você entrou de novo. O desvio voltou como estava; confira e salve.'); }
 }
@@ -2288,13 +2359,13 @@ function rumiLinkAoEntrar() {
   if (!l) { rumiLinkSincronizar(); return; }
   var aberto = rumiLinkDoAberto();
   if (aberto && aberto.tipo === l.tipo && aberto.codigo === l.codigo) return;
-  if (aberto) {
+  if (rumiJanelaAberta()) {
     if (rumiAlteracoesPendentes()) {
-      aviso('Há alterações não salvas no card aberto. Salve ou feche antes de abrir o outro link.', 'erro');
+      aviso('Há alterações não salvas na janela aberta. Salve ou feche antes de abrir o outro link.', 'erro');
       rumiLinkSincronizar();
       return;
     }
-    E.pfCard = null; E.cardAberto = null; E.detalhe = null; E.editando = false; E.rascunho = {};
+    E.novoRumi = null; E.pfCard = null; E.cardAberto = null; E.detalhe = null; E.editando = false; E.rascunho = {};
     el('camada').innerHTML = '';
   }
   if (l.tipo === 'desvio') abrirCard(l.codigo);
@@ -2435,7 +2506,7 @@ function secaoModulos() {
           '<td>' + (x.desvios ? '<span class="text-xs text-paipe-suave">Módulos Ativos (fixo: é o centro do sistema)</span>' :
             '<select class="campo w-72 py-1" onchange="salvarModulo(\'' + esc(x.id) + '\', this.value)">' +
               Object.keys(ROTULOS_SECAO).map(function (s) {
-                return '<option value="' + s + '"' + (x.secao === s ? ' selected' : '') + '>' + ROTULOS_SECAO[s] + '</option>';
+                return '<option value="' + s + '"' + (x.secao === s ? ' selected' : '') + '>' + esc(ROTULOS_SECAO[s]) + '</option>';
               }).join('') + '</select>') + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
     '<div class="grid gap-4 lg:grid-cols-2">' +
@@ -2483,12 +2554,36 @@ function abrirNovoRumi() {
 }
 
 function nrFases() {
-  return String((E.novoRumi || {}).fases || '').split('\n').map(function (s) { return s.trim(); }).filter(String);
+  return String((E.novoRumi || {}).fases || '').split('\n').map(nrLimpa).filter(String);
+}
+
+function nrLimpa(s) { return String(s).replace(/\s+/g, ' ').trim(); }
+function nrLinhas(texto) { return String(texto || '').split('\n').map(nrLimpa); }
+
+/** O texto das fases mudou: cada campo continua ligado à mesma linha, mesmo com o nome corrigido. */
+function nrMudarFases(texto) {
+  var n = E.novoRumi;
+  if (!n) return;
+  var antes = nrLinhas(n.fases), agora = nrLinhas(texto);
+  var ini = 0, fim = 0, menor = Math.min(antes.length, agora.length);
+  while (ini < menor && antes[ini] === agora[ini]) ini++;
+  while (fim < menor - ini && antes[antes.length - 1 - fim] === agora[agora.length - 1 - fim]) fim++;
+  n.campos.forEach(function (c) {
+    if (c.linha === undefined || c.linha === null) return;
+    if (antes.length !== agora.length) {
+      if (c.linha >= antes.length - fim) c.linha += agora.length - antes.length;
+      else if (c.linha >= ini && c.linha >= agora.length - fim) c.linha = null;   // a linha foi apagada
+    }
+    c.fase = c.linha === null ? '' : agora[c.linha] || '';
+  });
+  n.fases = texto;
+  nrAtualizarFases();
 }
 
 function nrCampo(i, chave, valor, redesenhar) {
   if (!E.novoRumi || !E.novoRumi.campos[i]) return;
   E.novoRumi.campos[i][chave] = valor;
+  if (chave === 'fase') E.novoRumi.campos[i].linha = valor ? nrLinhas(E.novoRumi.fases).indexOf(valor) : null;
   if (redesenhar) desenharNovoRumi();
 }
 
@@ -2505,7 +2600,6 @@ function nrAtualizarFases() {
   Array.prototype.forEach.call(document.querySelectorAll('select.nrFaseSel'), function (s) {
     var c = E.novoRumi.campos[Number(s.getAttribute('data-i'))];
     if (!c) return;
-    if (c.fase && fases.indexOf(c.fase) < 0) c.fase = '';
     s.innerHTML = nrOpcoesFase(fases, c.fase);
   });
 }
@@ -2529,7 +2623,7 @@ function desenharNovoRumi() {
         '<label class="rotulo">Nome do Rumi <span class="text-red-500">*</span></label>' +
         '<input class="campo mb-4" id="nrNome" maxlength="80" value="' + esc(n.nome) + '" oninput="E.novoRumi.nome=this.value" placeholder="Ex.: Controle de Calibração" />' +
         '<label class="rotulo">Fases, uma por linha, na ordem <span class="text-red-500">*</span></label>' +
-        '<textarea class="campo" rows="5" id="nrFases" oninput="E.novoRumi.fases=this.value;nrAtualizarFases()">' + esc(n.fases) + '</textarea>' +
+        '<textarea class="campo" rows="5" id="nrFases" oninput="nrMudarFases(this.value)">' + esc(n.fases) + '</textarea>' +
         '<p class="mb-5 mt-1 text-xs text-paipe-suave">A última fase é a de conclusão. O card nasce na primeira.</p>' +
         '<p class="rotulo">Campos do card</p>' +
         '<div class="space-y-2">' + n.campos.map(function (c, i) {
@@ -2573,10 +2667,11 @@ function criarRumi() {
     .then(function (r) {
       ocupado(false);
       aviso('Rumi "' + r.nome + '" criado.', 'ok');
-      fecharNovoRumi();
+      if (E.novoRumi === n) fecharNovoRumi();
       E.pf.pipes = null;
       E.inicio.aba = 'ativos';
-      return carregarPipes(true, true).then(function () { pfAbrirPipe(r.id); });
+      // quem já abriu outra coisa enquanto esperava continua onde está
+      return carregarPipes(true, true).then(function () { if (!rumiJanelaAberta()) pfAbrirPipe(r.id); });
     })
     .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
 }
@@ -2607,7 +2702,8 @@ function rumiSecoesGerenciar() {
   var p = E.meta && E.meta.usuario && E.meta.usuario.papel;
   return SECOES_GERENCIAR.filter(function (s) {
     if (s[0] === 'migracao' || s[0] === 'modulos') return p === 'DESENVOLVEDOR';
-    if (s[0] === 'lixeira') return rumiEhAdmin(p);
+    if (s[0] === 'lixeira' || s[0] === 'horas') return rumiEhAdmin(p);
+    if (s[0] === 'auditoria') return rumiEhAdmin(p) || p === 'GESTOR';
     return true;
   });
 }
@@ -2664,7 +2760,7 @@ function secaoLixeira() {
           '<td class="max-w-md truncate" title="' + esc(x.titulo) + '">' + esc(x.titulo) + '</td>' +
           '<td class="whitespace-nowrap"><button class="botao px-2 py-1 text-xs" onclick="restaurarLixeira(\'' + esc(x.id) + '\')">' +
             icone('atualizar', 13) + ' Restaurar</button></td></tr>';
-      }).join('') : '<tr><td colspan="6" class="py-6 text-center text-sm text-paipe-suave">A lixeira está vazia.</td></tr>') +
+      }).join('') : '<tr><td colspan="6" class="py-6 text-center text-sm text-paipe-suave">' + (E.lixeira ? 'A lixeira está vazia.' : 'Carregando…') + '</td></tr>') +
     '</tbody></table></div>';
 }
 
@@ -2875,6 +2971,7 @@ function rumiLer(chave) {
 }
 
 function rumiGravar(chave, valor) {
+  if (valor && valor.naoGuardar) return;   // leitura incompleta
   var item = { t: Date.now(), v: valor };
   rumiMemoria[chave] = item;
   var s;
@@ -2936,8 +3033,8 @@ function rumiAtualizarTela(nome, args, novo) {
       return;
     }
     if (nome === 'api_pipefyPipes') { E.pf.pipes = novo.pipes || []; E.pf.podeCriar = !!novo.podeCriar; E.pf.secoes = novo.secoes || E.pf.secoes; E.pf.podeRenomear = !!novo.podeRenomear; if ((ehInicio() || ehModoPipe()) && livre) rumiComRolagem(desenhar); return; }
-    if (nome === 'api_meta') { E.meta = novo; if (livre) desenhar(); return; }
-    if (nome === 'api_notificacoes') { E.notificacoes = novo || []; if (livre) desenhar(); return; }
+    if (nome === 'api_meta') { E.meta = novo; if (livre) rumiComRolagem(desenhar); return; }
+    if (nome === 'api_notificacoes') { E.notificacoes = novo || []; if (livre) rumiComRolagem(desenhar); return; }
     if (livre && !E.cardAberto && !E.pfCard && typeof carregarAba === 'function') {
       // quadro de Desvios: a atualização em segundo plano não tira as colunas do lugar
       var devolver = E.aba === 'kanban' ? rumiRolagemDoQuadro() : null;
@@ -2994,9 +3091,11 @@ chamar = function (nome) {
       : JSON.stringify(args);
     if (rumiGravando[igual]) return rumiGravando[igual];
     rumiLimparMemoria();
+    rumiLendo = {};
     var pedido = rumiChamarRede.apply(null, args);
     rumiGravando[igual] = pedido;
-    var soltar = function () { delete rumiGravando[igual]; };
+    // no fim também: leitura que saiu durante a gravação traz o dado de antes
+    var soltar = function () { delete rumiGravando[igual]; rumiLimparMemoria(); rumiLendo = {}; };
     pedido.then(soltar, soltar);
     return pedido;
   }
@@ -3009,7 +3108,12 @@ chamar = function (nome) {
     if (rumiLendo[chave]) return rumiLendo[chave];
     var epoca = rumiEpoca;
     var pedido = rumiChamarRede.apply(null, args).then(function (r) {
-      if (epoca === rumiEpoca) rumiGravar(chave, r);
+      if (epoca !== rumiEpoca) {
+        // alguém gravou enquanto esta leitura vinha: busca de novo, uma vez
+        epoca = rumiEpoca;
+        return rumiChamarRede.apply(null, args).then(function (r2) { if (epoca === rumiEpoca) rumiGravar(chave, r2); return r2; });
+      }
+      rumiGravar(chave, r);
       return r;
     });
     rumiLendo[chave] = pedido;
@@ -3025,6 +3129,21 @@ chamar = function (nome) {
   }
   return Promise.resolve(guardado.v);
 };
+
+/**
+ * Editar começa sempre da versão mais nova: se o que está na tela veio da memória
+ * do navegador há mais de 15 segundos, busca de novo antes de abrir os campos.
+ */
+function rumiVersaoNova(nome, codigo, aindaVale, seguir) {
+  var chave = rumiPrefixo() + JSON.stringify([nome, String(codigo)]), g = rumiLer(chave);
+  if (g && Date.now() - g.t <= RUMI_FRESCO_MS) { seguir(g.v); return; }
+  ocupado(true);
+  rumiChamarRede(nome, String(codigo)).then(function (d) {
+    ocupado(false);
+    rumiGravar(chave, d);
+    if (aindaVale()) seguir(d);
+  }, function (e) { ocupado(false); aviso('Não foi possível abrir para edição. ' + e.message, 'erro'); });
+}
 
 // ============================================ criar conta e esqueci a senha
 /* Telas de entrada do site publicado (no GitHub). Dentro da planilha quem
@@ -3248,10 +3367,19 @@ function rumiTentarDeNovo() {
 /* Cada carga de tela tem um número. Resposta (ou erro) de uma carga antiga, que
    chega depois de a pessoa ter mudado o filtro ou a tela, é ignorada. */
 var rumiCarga = 0;
+var rumiLugar = '';
+
+/** Quem clicou em "Carregar mais" continua com os mesmos cards quando o quadro se atualiza. */
+function rumiTamanhoDaColuna(recarregar) {
+  if (recarregar || !E.quadro) return 25;
+  return Math.min(200, Math.max.apply(null, [25].concat(E.quadro.colunas.map(function (c) { return c.cards.length; }))));
+}
 
 function carregarAba(recarregar) {
   if (window.RUMI_NA_ENTRADA) return Promise.resolve();
   var numero = ++rumiCarga;
+  // filtro ou busca novos, em qualquer tela, valem desde a primeira página da Lista
+  if (recarregar) E.listaPagina = 1;
   var vale = function () { return numero === rumiCarga; };
   var pedir = function (campo, promessa) {
     return promessa.then(function (r) { if (vale()) E[campo] = r; }, function (e) {
@@ -3264,13 +3392,13 @@ function carregarAba(recarregar) {
   var p;
   switch (E.aba) {
     case 'kanban':
-      p = pedir('quadro', chamar('api_quadro', filtrosAtivos(), 25));
+      p = pedir('quadro', chamar('api_quadro', filtrosAtivos(), rumiTamanhoDaColuna(recarregar)));
       break;
     case 'mapa':
+    case 'fluxo':
       p = pedir('quadroMapa', chamar('api_quadro', {}, 25));
       break;
     case 'lista':
-      if (recarregar) E.listaPagina = 1;
       p = pedir('lista', chamar('api_lista', filtrosAtivos(), E.listaPagina, 50, E.listaOrdem));
       break;
     case 'paineis':
@@ -3305,7 +3433,11 @@ function carregarAba(recarregar) {
     if (!vale()) return;
     ocupado(false);
     E.erroAba = null;
-    if (ehModoPipe() || ehInicio()) rumiComRolagem(desenhar); else desenhar();
+    if (E.aba === 'lista' && E.lista && E.lista.pagina) E.listaPagina = E.lista.pagina;
+    // mesma tela, mesma página: ninguém perde o lugar em que estava lendo
+    var lugar = [E.aba, E.listaPagina, E.acoesFiltro.pagina, E.gerenciarSecao, E.auditoriaPagina || 1, E.relatorioAtual].join('|');
+    if (ehModoPipe() || ehInicio() || (!recarregar && lugar === rumiLugar)) rumiComRolagem(desenhar); else desenhar();
+    rumiLugar = lugar;
   }).catch(function (e) {
     if (!vale()) return;
     ocupado(false);
@@ -3329,6 +3461,149 @@ function rumiComRolagem(desenharDeNovo) {
   });
 }
 
+/*
+ * Formulário começado dentro da tela (novo usuário, prazo de outra fase...): o que
+ * foi digitado e ainda não foi salvo volta depois de redesenhar, se o valor gravado
+ * daquele campo continua o mesmo.
+ */
+var rumiAbaInteira = '';
+function rumiChaveDoCampo(x) {
+  if (x.id) return /^(campoBusca|inicioBusca)$/.test(x.id) ? '' : '#' + x.id;
+  var lista = x.getAttribute('data-lista');
+  return lista ? lista + '|' + x.value : '';
+}
+function rumiPadraoDoCampo(x) {
+  if (x.type === 'checkbox') return x.defaultChecked;
+  if (x.tagName !== 'SELECT') return x.defaultValue;
+  var p = Array.prototype.filter.call(x.options, function (o) { return o.defaultSelected; })[0] || x.options[0];
+  return p ? p.value : '';
+}
+function rumiValorDoCampo(x) { return x.type === 'checkbox' ? x.checked : x.value; }
+function rumiDigitadoNaTela() {
+  return Array.prototype.map.call(document.querySelectorAll('#raiz main input, #raiz main select, #raiz main textarea'), function (x) {
+    return { k: rumiChaveDoCampo(x), p: rumiPadraoDoCampo(x), v: rumiValorDoCampo(x) };
+  }).filter(function (o) { return o.k && o.v !== o.p; });
+}
+function rumiDevolverDigitado(lista) {
+  if (!lista.length) return;
+  Array.prototype.forEach.call(document.querySelectorAll('#raiz main input, #raiz main select, #raiz main textarea'), function (x) {
+    var k = rumiChaveDoCampo(x);
+    var o = k && lista.filter(function (y) { return y.k === k; })[0];
+    if (!o || o.p !== rumiPadraoDoCampo(x)) return;
+    if (x.type === 'checkbox') x.checked = o.v; else x.value = o.v;
+  });
+}
+function rumiEsvaziar(ids) { ids.forEach(function (id) { var x = el(id); if (x) x.value = rumiPadraoDoCampo(x); }); }
+
+/** Põe a tela nova no lugar da antiga. O campo de filtro em uso não é tocado: nem o texto, nem o cursor. */
+function rumiPorNaTela(html) {
+  var raiz = el('raiz'), a = document.activeElement;
+  var barra = a && a.closest ? a.closest('#raiz .cel-filtros') : null;
+  var nova = null;
+  if (barra && /^(INPUT|SELECT)$/.test(a.tagName)) {
+    nova = document.createElement('div');
+    nova.innerHTML = html;
+  }
+  var barraNova = nova && nova.querySelector('.cel-filtros');
+  if (!barraNova || rumiAbaDesenhada !== E.aba) { raiz.innerHTML = html; return; }
+  var trocar = function (velhos, novos, manter, pai) {
+    velhos.forEach(function (x, i) {
+      if (x.contains(manter)) return;
+      if (novos[i]) x.replaceWith(novos[i]); else x.remove();
+    });
+    novos.slice(velhos.length).forEach(function (x) { pai.appendChild(x); });
+  };
+  var filhos = function (x) { return Array.prototype.slice.call(x.children); };
+  var cabeca = barra.parentElement, cabecaNova = barraNova.parentElement;
+  trocar(filhos(barra), filhos(barraNova), a, barra);
+  trocar(filhos(cabeca), filhos(cabecaNova), barra, cabeca);
+  trocar(filhos(raiz), filhos(nova), cabeca, raiz);
+}
+
+/** Data do filtro: só busca com o ano completo. */
+function rumiFiltroData(campo, x, saiu) {
+  var v = x.value, meia = x.validity && x.validity.badInput;
+  if (meia || (v && +v.slice(0, 4) < 2000)) {
+    if (saiu) aviso(meia ? 'Complete a data do filtro.' : 'Digite o ano do filtro com 4 números.', 'erro');
+    return;
+  }
+  if ((E.filtros[campo] || '') !== v) definirFiltro(campo, v);
+}
+
+/** O menu da conta abre e fecha sem redesenhar a tela de trás. */
+function alternarMenuConta() {
+  E.menuConta = !E.menuConta;
+  var b = document.querySelector('#raiz button[title="Sua conta"]');
+  if (b) b.parentElement.outerHTML = menuConta((E.meta && E.meta.usuario) || {});
+  else desenhar();
+}
+
+function alternarFiltros() {
+  E.filtrosAbertos = !E.filtrosAbertos;
+  rumiComRolagem(desenhar);
+}
+
+/** Quantos dias faltam ou passaram, contando dia a dia no calendário de Brasília. */
+function distancia(v) {
+  var dia = rumiDia(v);
+  if (!dia) return '';
+  var dif = Math.round((Date.parse(rumiHoje()) - Date.parse(dia)) / 86400000);
+  if (dif === 0) return 'hoje';
+  var n = Math.abs(dif), antes = dif > 0 ? 'há ' : 'em ';
+  if (n < 30) return antes + n + ' dia' + (n > 1 ? 's' : '');
+  var m = Math.round(n / 30);
+  if (m < 12) return antes + m + (m > 1 ? ' meses' : ' mês');
+  var a = Math.round(n / 365) || 1;
+  return antes + a + ' ano' + (a > 1 ? 's' : '');
+}
+
+function marcarLida(id) {
+  chamar('api_marcarLida', id).then(function () { return carregarAba(); })
+    .catch(function (e) { aviso('O alerta não foi marcado como lido. ' + e.message, 'erro'); });
+}
+
+function carregarGerenciar() {
+  var p = E.meta && E.meta.usuario && E.meta.usuario.papel;
+  if (E.gerenciarSecao === 'usuarios') {
+    if (!rumiEhAdmin(p) && p !== 'GESTOR') return Promise.resolve();   // este perfil não vê a lista
+    return chamar('api_usuarios').then(function (r) { E.usuarios = r; }, function (e) { E.usuarios = null; throw e; });
+  }
+  if (E.gerenciarSecao === 'horas') return rumiEhAdmin(p) ? chamar('api_horasConferidas').then(function (r) { E.horas = r; }) : Promise.resolve();
+  if (E.gerenciarSecao === 'lixeira') return chamar('api_lixeira').then(function (r) { E.lixeira = r; });
+  if (E.gerenciarSecao === 'modulos') return chamar('api_modulos').then(function (r) { E.modulos = r; });
+  if (E.gerenciarSecao === 'migracao') return chamar('api_lacunas').then(function (r) { E.lacunas = r; });
+  if (E.gerenciarSecao === 'auditoria') return chamar('api_auditoria', E.auditoriaPagina || 1, 100).then(function (r) { E.auditoria = r; });
+  return Promise.resolve();
+}
+
+function moverCard(codigo, fase) {
+  ocupado(true);
+  chamar('api_moverFase', codigo, fase, '')
+    .then(function () {
+      aviso('Card ' + codigo + ' movido para ' + fase + '.', 'ok');
+      // a pessoa abriu este desvio enquanto ele era movido: a janela também mostra a fase nova
+      if (String(E.cardAberto) === String(codigo)) recarregarDetalhe().catch(function (e) { aviso(e.message, 'erro'); });
+      return carregarAba();
+    })
+    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+}
+
+function irAbaDetalhe(aba) {
+  if (E.editando && rumiDataIncompleta(el('camada'))) return;
+  E.detalheAba = aba;
+  desenharDetalhe();
+}
+
+function alternarEdicao(ligar) {
+  if (!ligar) { E.editando = false; E.rascunho = {}; desenharDetalhe(); return; }
+  var cod = E.cardAberto;
+  rumiVersaoNova('api_desvio', cod, function () { return E.cardAberto === cod; }, function (d) {
+    if (d) E.detalhe = d;
+    E.editando = true;
+    desenharDetalhe();
+  });
+}
+
 /** Redesenhar não tira o cursor da caixa de busca de quem está digitando. */
 var rumiAbaDesenhada = '';
 function desenhar() {
@@ -3337,7 +3612,11 @@ function desenhar() {
   if (a && (a.id === 'campoBusca' || a.id === 'inicioBusca') && rumiAbaDesenhada === E.aba) {
     foco = { id: a.id, valor: a.value, ini: a.selectionStart, fim: a.selectionEnd };
   }
+  var onde = E.aba + (E.aba === 'gerenciar' ? E.gerenciarSecao : '');
+  var digitado = rumiAbaInteira === onde ? rumiDigitadoNaTela() : [];
   rumiDesenharTela();
+  rumiAbaInteira = onde;
+  rumiDevolverDigitado(digitado);
   rumiAbaDesenhada = E.aba;
   var n = foco && el(foco.id);
   if (!n) return;
@@ -3395,14 +3674,21 @@ function rumiMesmoDesvio() {
   return false;
 }
 
-function recarregarDetalhe() {
+function recarregarDetalhe(fimDaEdicao) {
   var cod = E.cardAberto;
   if (!cod) return Promise.resolve();
+  var mostrar = function () {
+    if (fimDaEdicao && !Object.keys(E.rascunho).length) E.editando = false;
+    if (!E.editando) E.rascunho = {};
+    if (!E.pfCard) rumiMantendoRolagem(desenharDetalhe);
+  };
   return chamar('api_desvio', cod).then(function (d) {
     if (E.cardAberto !== cod) return;
     E.detalhe = d;
-    if (!E.editando) E.rascunho = {};
-    if (!E.pfCard) rumiMantendoRolagem(desenharDetalhe);
+    mostrar();
+  }, function (e) {
+    if (E.cardAberto === cod) mostrar();
+    throw new Error('Foi salvo, mas a tela não atualizou. Feche e abra o desvio. ' + e.message);
   });
 }
 
@@ -3424,8 +3710,11 @@ function salvarDesvio() {
       ocupado(false);
       aviso(r.alteracoes + (r.alteracoes === 1 ? ' campo salvo.' : ' campos salvos.'), 'ok');
       if (E.cardAberto !== cod) return;
-      if (!rumiTirarEnviados(E.rascunho, enviados)) E.editando = false;
-      return recarregarDetalhe();
+      // o que foi salvo já vale na tela; os campos fecham quando o desvio novo chega,
+      // e só se nada novo foi digitado nesse meio-tempo
+      if (E.detalhe) Object.keys(enviados).forEach(function (k) { E.detalhe.campos[k] = enviados[k]; });
+      rumiTirarEnviados(E.rascunho, enviados);
+      return recarregarDetalhe(true);
     })
     .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
 }
@@ -3574,12 +3863,18 @@ function rumiIsoDeLocal(s) {
   return new Date(base + certo * 3600000).toISOString();
 }
 
+/** Data pela metade chega vazia: não pode apagar a que já estava gravada. */
+function rumiDataRascunho(x, campo) {
+  if (x.validity && x.validity.badInput) { delete E.rascunho[campo]; return; }
+  campoRascunho(campo, x.type === 'date' ? paraIso(x.value) : rumiIsoDeLocal(x.value));
+}
+
 function campoData(rotulo, campo, comHora) {
   var v = valorCampo(campo);
   var paraInput = comHora ? rumiHoraLocal(v) : paraIso(v).slice(0, 10);
   var corpo = E.editando
-    ? '<input type="' + (comHora ? 'datetime-local' : 'date') + '" max="' + (comHora ? '9999-12-31T23:59' : '9999-12-31') + '" class="campo" value="' + esc(paraInput) + '" ' +
-      'onchange="campoRascunho(\'' + campo + '\', ' + (comHora ? 'rumiIsoDeLocal' : 'paraIso') + '(this.value))" />'
+    ? '<input type="' + (comHora ? 'datetime-local' : 'date') + '" min="' + (comHora ? '2000-01-01T00:00' : '2000-01-01') + '" max="' + (comHora ? '9999-12-31T23:59' : '9999-12-31') + '" class="campo" value="' + esc(paraInput) + '" ' +
+      'onchange="rumiDataRascunho(this, \'' + campo + '\')" />'
     : '<p class="rounded-md bg-slate-50 px-3 py-2 text-sm text-slate-700">' + (comHora ? dataHora(v) : dataCurta(v)) + '</p>';
   return '<div><label class="rotulo">' + rotulo + '</label>' + corpo + '</div>';
 }
@@ -3676,16 +3971,29 @@ function exportar(chave) {
 function salvarUsuario() {
   var email = el('novoEmail').value.trim();
   if (!email || email.indexOf('@') < 0) return aviso('Informe um e-mail válido.', 'erro');
-  var dados = { email: email, nome: el('novoNome').value, papel: el('novoPapel').value };
-  var ja = (E.usuarios || []).filter(function (x) { return String(x.email).toLowerCase() === email.toLowerCase(); })[0];
-  if (ja && ja.papel !== dados.papel &&
-      !confirm(ja.email + ' já tem acesso como ' + ja.papel + '.\n\nTrocar o perfil para ' + dados.papel + '?')) return;
+  var dados = { email: email, nome: el('novoNome').value.trim(), papel: el('novoPapel').value };
+  var pronto = function (r) {
+    if (r && r.senha) E.senhaGerada = { email: email.toLowerCase(), senha: r.senha };
+    aviso(r && r.criado ? 'Usuário cadastrado.' : 'Usuário atualizado.', 'ok');
+    rumiEsvaziar(['novoEmail', 'novoNome', 'novoPapel']);
+    return carregarAba();
+  };
   ocupado(true);
-  chamar('api_salvarUsuario', dados)
+  // quem confere se a pessoa já existe é o servidor: a lista da tela pode não ter carregado
+  chamar('api_salvarUsuario', Object.assign({ soNovo: true }, dados))
     .then(function (r) {
-      if (r && r.senha) E.senhaGerada = { email: email.toLowerCase(), senha: r.senha };
-      aviso(r && r.criado ? 'Usuário cadastrado.' : 'Usuário atualizado.', 'ok');
-      return carregarAba();
+      if (!r || !r.jaExiste) return pronto(r);
+      ocupado(false);
+      if (!r.ativo) {
+        aviso(r.email + ' já tem cadastro e está bloqueado(a). Para devolver o acesso, clique em Reativar na lista.', 'erro');
+        return carregarAba();
+      }
+      var nome = dados.nome && dados.nome !== r.nome ? '\nNome: ' + r.nome + ' > ' + dados.nome : '';
+      var papel = dados.papel !== r.papel ? '\nPerfil: ' + r.papel + ' > ' + dados.papel : '';
+      if (!nome && !papel) { aviso(r.email + ' já tem acesso como ' + r.papel + '. Nada foi mudado.'); return; }
+      if (!confirm(r.email + ' já tem acesso.\n' + nome + papel + '\n\nMudar?')) return;
+      ocupado(true);
+      return chamar('api_salvarUsuario', dados).then(pronto);
     })
     .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
 }
@@ -3772,7 +4080,7 @@ function rumiSituacaoAoMover(c, fase, final) {
   if (final) return 'Finalizado';
   if (c.situacao === 'Atrasado' && !c.vencimento) return 'Atrasado';
   var v = paraData(c.vencimento);
-  if (!v || String(fase).trim().toLowerCase() === 'arquivo') return 'Em andamento';
+  if (!v) return 'Em andamento';
   var soDia = v.getUTCHours() === 0 && v.getUTCMinutes() === 0 && v.getUTCSeconds() === 0;
   return (soDia ? rumiDia(v) < rumiHoje() : v < new Date()) ? 'Atrasado' : 'Em andamento';
 }
@@ -3890,11 +4198,16 @@ function corLetra(hex) {
 function rumiDataIncompleta(raiz) {
   if (!raiz) return false;
   var ruim = Array.prototype.filter.call(raiz.querySelectorAll('input[type="date"], input[type="datetime-local"]'), function (x) {
-    return x.validity && (x.validity.badInput || x.validity.rangeOverflow);
+    return x.validity && (x.validity.badInput || x.validity.rangeOverflow || (x.validity.rangeUnderflow && x.value !== x.defaultValue));
   })[0];
   if (!ruim) return false;
   var caixa = ruim.parentElement, rotulo = null;
-  for (var i = 0; i < 3 && caixa && !rotulo; i++) { rotulo = caixa.querySelector('.rotulo'); caixa = caixa.parentElement; }
+  for (var i = 0; i < 3 && caixa && !rotulo; i++) { rotulo = caixa.querySelector('.rotulo, label'); caixa = caixa.parentElement; }
+  if (!ruim.validity.badInput) {
+    aviso('Confira o ano' + (rotulo ? ' em "' + rotulo.textContent.replace('*', '').trim() + '"' : '') + '. Ele precisa ter 4 números e ser 2000 ou depois.', 'erro');
+    ruim.focus();
+    return true;
+  }
   aviso('Complete a data' + (ruim.type === 'date' ? '' : ' e a hora') +
     (rotulo ? ' em "' + rotulo.textContent.replace('*', '').trim() + '"' : '') + ' antes de salvar.', 'erro');
   ruim.focus();
@@ -3913,6 +4226,90 @@ function rumiTipoDoTexto(tipo, bytes) {
   if (tipo.indexOf('text/plain') !== 0) return tipo;
   try { new TextDecoder('utf-8', { fatal: true }).decode(bytes); return 'text/plain;charset=utf-8'; }
   catch (e) { return 'text/plain;charset=windows-1252'; }
+}
+
+/** Tela Formulário sem internet: avisa e deixa tentar de novo, em vez de ficar em "Carregando". */
+function rumiFormularioFalhou(id, e) {
+  var alvo = el(id);
+  if (!alvo) return;
+  alvo.innerHTML = '<span>Não foi possível carregar. ' + esc(e.message) + '</span> <button class="botao px-2 py-1 text-xs" onclick="carregarFormulario()">Tentar de novo</button>';
+}
+
+
+// ============================================ decisões de 01/01/2027
+/** O desvio está em fase final (concluído)? */
+function rumiDesvioConcluido(fase) {
+  return ((E.meta && E.meta.fases) || []).some(function (f) { return f.nome === fase && f.final; });
+}
+
+/** Campos obrigatórios da fase atual que estão vazios no card aberto. */
+function rumiObrigatoriosVazios(d) {
+  var fase = d.card.fase, primeira = d.fases[0] && d.fases[0].nome === fase, valor = {};
+  d.campos.forEach(function (f) { valor[f.campoId] = f.valor; });
+  return d.definicoes.filter(function (x) {
+    return x.obrigatorio && x.tipo !== 'statement' && !valor[x.campoId] && !(x.tipo === 'attachment' && d.anexos.length) &&
+      (x.fase === fase || primeira && x.fase === 'Formulário inicial');
+  }).map(function (x) { return x.rotulo; });
+}
+
+function rumiListaCurta(nomes) {
+  var curto = nomes.slice(0, 5).map(function (n) { n = String(n).replace(/[:?\s]+$/, ''); return n.length > 60 ? n.slice(0, 60) + '…' : n; });
+  return curto.join(', ') + (nomes.length > 5 ? ' e mais ' + (nomes.length - 5) : '');
+}
+
+/** Aviso na lateral do card, antes de mover. Não trava. */
+function rumiAvisoObrigatorios(d) {
+  var v = rumiObrigatoriosVazios(d);
+  return v.length ? '<p class="mb-2 rounded-md bg-amber-50 p-2 text-xs text-amber-900" data-obrigatorios>Campos obrigatórios vazios nesta fase: ' + esc(rumiListaCurta(v)) + '.</p>' : '';
+}
+
+/** Depois de mover: confirma e diz o que ficou vazio. */
+function rumiAvisarMovido(fase, r) {
+  aviso('Card movido para ' + fase + '.', 'ok');
+  if (r && r.faltam && r.faltam.length) aviso('Ficaram vazios campos obrigatórios da fase "' + r.de + '": ' + rumiListaCurta(r.faltam) + '.', 'alerta');
+}
+
+// ------------------------------------------- Gerenciar > Conferência das horas
+
+function secaoHoras() {
+  var h = E.horas;
+  if (!h) return vazio('Carregando…');
+  var caixa = function (rotulo, valor) {
+    return '<div class="painel p-4"><p class="text-xs text-paipe-suave">' + rotulo + '</p><p class="mt-1 text-2xl font-bold">' + valor + '</p></div>';
+  };
+  return '<h2 class="mb-1 text-lg font-semibold">Conferência das horas</h2>' +
+    '<p class="mb-4 text-sm text-paipe-suave">O Rumi confere todo dia a hora da ocorrência dos desvios que vieram do Pipefy. Quando há prova de que ela entrou 3 horas mais cedo, ele corrige e guarda o valor de antes. Sem prova, o desvio fica na lista abaixo e a hora não muda.</p>' +
+    '<div class="mb-4 grid gap-3 md:grid-cols-3">' + caixa('Corrigidas pelo Rumi', num(h.corrigidas)) + caixa('Em dúvida', num(h.duvidas.length)) + caixa('Conferidas por pessoas', num(h.conferidas)) + '</div>' +
+    '<div class="mb-3 flex flex-wrap items-center gap-3"><button class="botao" onclick="rumiConferirHoras()">' + icone('atualizar', 15) + ' Conferir agora</button>' +
+      (h.ultima ? '<span class="text-xs text-paipe-suave">Última mudança em ' + dataHora(h.ultima) + '</span>' : '') + '</div>' +
+    (h.duvidas.length ? '<div class="painel overflow-auto"><table class="tabela"><thead><tr><th>Desvio</th><th>Ocorrência na tela</th><th>Criado em</th><th>Por que está em dúvida</th><th></th></tr></thead><tbody>' +
+      h.duvidas.map(function (d) {
+        return '<tr><td><button class="text-left text-paipe-azul hover:underline" onclick="abrirCard(' + rumiArg(d.codigo) + ')"><span class="font-mono text-xs">' + esc(d.codigo) + '</span><br>' + esc(d.titulo) + '</button></td>' +
+          '<td class="whitespace-nowrap">' + dataHora(d.ocorridoEm) + '</td><td class="whitespace-nowrap">' + dataHora(d.criadoEm) + '</td>' +
+          '<td class="text-xs text-paipe-suave">' + esc(d.motivo) + '</td>' +
+          '<td><button class="botao whitespace-nowrap px-2 py-1 text-xs" onclick="rumiHoraCerta(' + rumiArg(d.codigo) + ')">A hora está certa</button></td></tr>';
+      }).join('') + '</tbody></table></div>' : '<p class="painel p-6 text-center text-sm text-paipe-suave">Nenhuma dúvida para conferir.</p>');
+}
+
+function rumiConferirHoras() {
+  ocupado(true);
+  chamar('api_conferirHoras').then(function (r) {
+    ocupado(false);
+    aviso(r.corrigidas ? r.corrigidas + ' hora(s) corrigida(s).' : 'Conferido. Nada novo para corrigir.', 'ok');
+    return carregarAba();
+  }).catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
+}
+
+function rumiHoraCerta(codigo) {
+  ocupado(true);
+  chamar('api_horaCerta', codigo).then(function () {
+    ocupado(false);
+    if (!E.horas) return;
+    E.horas.duvidas = E.horas.duvidas.filter(function (d) { return d.codigo !== codigo; });
+    E.horas.conferidas++;
+    rumiComRolagem(desenhar);
+  })
+    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
 }
 
 
@@ -4035,15 +4432,6 @@ function ligarArrastar() {
 }
 
 
-function moverCard(codigo, fase) {
-  ocupado(true);
-  chamar('api_moverFase', codigo, fase, '')
-    .then(function () {
-      aviso('Card ' + codigo + ' movido para ' + fase + '.', 'ok');
-      return carregarAba();
-    })
-    .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
-}
 
 // ================================= LISTA ====================================
 
@@ -4083,7 +4471,7 @@ function telaLista() {
           '<td class="whitespace-nowrap">' + dataCurta(d.vencimentoEm) + '</td>' +
           '<td><span class="pilula ' + (d.fase.final || (!d.atrasado && !d.vencimentoEm) ? 'bg-slate-100 text-slate-600' : d.atrasado ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700') + '">' +
             (d.fase.final ? 'Concluído' : d.atrasado ? 'Atrasado' : d.vencimentoEm ? 'No prazo' : 'Sem prazo') + '</span></td>' +
-          '<td class="text-xs text-paipe-suave">' + d.acoes + ' (' + d.acoesAtrasadas + ' atrasadas)</td>' +
+          '<td class="text-xs text-paipe-suave">' + d.acoes + (!d.fase.final ? ' (' + d.acoesAtrasadas + ' atrasadas)' : d.acoesAbertas ? ' (' + d.acoesAbertas + ' em aberto)' : '') + '</td>' +
         '</tr>';
       }).join('') : '<tr><td colspan="10" class="py-10 text-center text-paipe-suave">Nenhum desvio com os filtros atuais.</td></tr>') +
       '</tbody></table>' +
@@ -4105,17 +4493,17 @@ function paginacao(pagina, paginas, variavel) {
 function telaAcoes() {
   if (!E.acoes) return vazio('Carregando ações…');
   var a = E.acoes;
-  var sit = [['', 'Todas'], ['ABERTAS', 'Em aberto'], ['ATRASADAS', 'Atrasadas'], ['CONCLUIDAS', 'Concluídas']];
+  var sit = [['', 'Todas'], ['ABERTAS', 'Em aberto'], ['ATRASADAS', 'Atrasadas'], ['CONCLUIDAS', 'Concluídas'], ['EM_CONCLUIDO', 'Em aberto, desvio concluído']];
   return '<div class="rolagem flex-1 overflow-y-auto p-6">' +
     '<h2 class="mb-1 text-lg font-semibold">Gestão de ações</h2>' +
     '<p class="mb-4 text-sm text-paipe-suave">' + num(a.total) + ' ação(ões) encontradas</p>' +
     '<div class="mb-4 flex flex-wrap items-end gap-3">' +
-      '<div><label class="rotulo">Situação</label><select class="campo w-44 py-1.5" onchange="E.acoesFiltro.situacao=this.value;E.acoesFiltro.pagina=1;carregarAba()">' +
+      '<div><label class="rotulo">Situação</label><select class="campo w-44 py-1.5" onchange="E.acoesFiltro.situacao=this.value;E.acoesFiltro.pagina=1;carregarAba(true)">' +
         sit.map(function (s) {
           return '<option value="' + s[0] + '"' + (E.acoesFiltro.situacao === s[0] ? ' selected' : '') + '>' + s[1] + '</option>';
         }).join('') + '</select></div>' +
-      '<div><label class="rotulo">Responsável</label><input class="campo w-52 py-1.5" value="' + esc(E.acoesFiltro.responsavel || '') + '" onchange="E.acoesFiltro.responsavel=this.value;E.acoesFiltro.pagina=1;carregarAba()" /></div>' +
-      '<div><label class="rotulo">Unidade</label><select class="campo w-56 py-1.5" onchange="E.acoesFiltro.unidade=this.value;E.acoesFiltro.pagina=1;carregarAba()">' +
+      '<div><label class="rotulo">Responsável</label><input class="campo w-52 py-1.5" value="' + esc(E.acoesFiltro.responsavel || '') + '" onchange="E.acoesFiltro.responsavel=this.value;E.acoesFiltro.pagina=1;carregarAba(true)" /></div>' +
+      '<div><label class="rotulo">Unidade</label><select class="campo w-56 py-1.5" onchange="E.acoesFiltro.unidade=this.value;E.acoesFiltro.pagina=1;carregarAba(true)">' +
         '<option value="">Todas</option>' +
         (E.meta.unidades || []).map(function (u) {
           return '<option value="' + esc(u.nome) + '"' + (E.acoesFiltro.unidade === u.nome ? ' selected' : '') + '>' + esc(u.nome) + '</option>';
@@ -4133,8 +4521,8 @@ function telaAcoes() {
         '<td class="text-xs">' + esc(i.responsaveis || '—') + '</td>' +
         '<td class="whitespace-nowrap">' + dataCurta(i.prazo) + '</td>' +
         '<td class="whitespace-nowrap">' + dataCurta(i.concluidoEm) + '</td>' +
-        '<td><span class="pilula ' + (i.concluidoEm ? 'bg-emerald-100 text-emerald-700' : i.atrasada ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800') + '">' +
-          (i.concluidoEm ? 'Concluída' : i.atrasada ? 'Atrasada ' + i.diasAtraso + 'd' : 'Em aberto') + '</span></td>' +
+        '<td><span class="pilula ' + (i.concluidoEm ? 'bg-emerald-100 text-emerald-700' : i.atrasada ? 'bg-red-100 text-red-700' : i.emConcluido ? 'bg-slate-200 text-slate-700' : 'bg-amber-100 text-amber-800') + '">' +
+          (i.concluidoEm ? 'Concluída' : i.atrasada ? 'Atrasada ' + i.diasAtraso + 'd' : i.emConcluido ? 'Desvio concluído' : 'Em aberto') + '</span></td>' +
       '</tr>';
     }).join('') +
     '</tbody></table></div>' +
@@ -4174,9 +4562,9 @@ function telaPaineis() {
     '<section class="grid gap-3 md:grid-cols-3 xl:grid-cols-6">' +
       indicador('Ações cadastradas', num(k.acoes.total)) +
       indicador('Ações concluídas', num(k.acoes.concluidas), 'text-emerald-600') +
-      indicador('Ações atrasadas', num(k.acoes.atrasadas), 'text-red-600') +
+      indicador('Ações atrasadas', num(k.acoes.atrasadas), 'text-red-600', k.acoes.emConcluido ? 'e ' + k.acoes.emConcluido + ' em aberto em desvio concluído' : '') +
       indicador('% ações concluídas', pct(k.acoes.percentualConclusao)) +
-      indicador('Eficácia das ações', pct(k.acoes.eficacia), '', k.totais.reabertos + ' desvio(s) reaberto(s)') +
+      indicador('Eficácia das ações', pct(k.acoes.eficacia), '', k.acoes.jaConcluidos ? num(k.acoes.semReabrir) + ' de ' + num(k.acoes.jaConcluidos) + ' desvios concluídos nunca foram reabertos' : 'nenhum desvio concluído ainda') +
       indicador('Concluídos com alerta', num(k.totais.concluidosComAlerta)) +
     '</section>' +
     '<div class="grid gap-4 xl:grid-cols-2">' +
@@ -4310,8 +4698,8 @@ function abrirRelatorio(chave) {
 function telaFluxo(ehMapa) {
   var fases = (E.meta && E.meta.fases) || [];
   var totais = {};
-  var volume = ehMapa ? E.quadroMapa : E.quadro;
-  if (ehMapa && !volume) return vazio('Carregando o mapa…');
+  var volume = E.quadroMapa;
+  if (!volume) return vazio(ehMapa ? 'Carregando o mapa…' : 'Carregando o fluxo…');
   if (volume) volume.colunas.forEach(function (c) { totais[c.fase.nome] = c; });
 
   return '<div class="rolagem flex-1 overflow-auto p-6">' +
@@ -4382,9 +4770,6 @@ function verificarPrazosAgora() {
     .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
 }
 
-function marcarLida(id) {
-  chamar('api_marcarLida', id).then(function () { return carregarAba(); });
-}
 
 // ============================ FORMULÁRIO PÚBLICO ============================
 
@@ -4412,7 +4797,7 @@ function carregarFormulario() {
         '<button class="botao shrink-0" onclick="copiarLink()">Copiar</button>' +
         '<a class="botao shrink-0" href="' + esc(r.url) + '" target="_blank">Abrir</a></div>'
       : '<p class="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">O Web App ainda não foi implantado. No editor do Apps Script: <b>Implantar &gt; Nova implantação &gt; App da Web</b>.</p>';
-  });
+  }).catch(function (e) { rumiFormularioFalhou('linkFormulario', e); });
   chamar('api_formularioPublico').then(function (f) {
     var alvo = el('camposFormulario');
     if (!alvo) return;
@@ -4420,7 +4805,7 @@ function carregarFormulario() {
       return '<li>' + esc(c.rotulo) + (c.obrigatorio ? ' <span class="text-red-500">*</span>' : '') +
         (c.condicao ? ' <span class="text-xs text-paipe-suave">(aparece quando ' + esc(((f.campos.filter(function (x) { return x.id === c.condicao.campo; })[0]) || {}).rotulo || c.condicao.campo) + ' = ' + esc(c.condicao.valor) + ')</span>' : '') + '</li>';
     }).join('');
-  });
+  }).catch(function (e) { rumiFormularioFalhou('camposFormulario', e); });
 }
 
 function copiarLink() {
@@ -4459,28 +4844,11 @@ var SECOES_GERENCIAR = [
   ['fases', 'Fases e fluxo'],
   ['modulos', 'Rumis (módulos)'],
   ['migracao', 'Migração e lacunas'],
+  ['horas', 'Conferência das horas'],
   ['lixeira', 'Lixeira'],
   ['auditoria', 'Trilha de auditoria']
 ];
 
-function carregarGerenciar() {
-  if (E.gerenciarSecao === 'usuarios') {
-    return chamar('api_usuarios').then(function (r) { E.usuarios = r; }).catch(function () { E.usuarios = []; });
-  }
-  if (E.gerenciarSecao === 'lixeira') {
-    return chamar('api_lixeira').then(function (r) { E.lixeira = r; });
-  }
-  if (E.gerenciarSecao === 'modulos') {
-    return chamar('api_modulos').then(function (r) { E.modulos = r; });
-  }
-  if (E.gerenciarSecao === 'migracao') {
-    return chamar('api_lacunas').then(function (r) { E.lacunas = r; });
-  }
-  if (E.gerenciarSecao === 'auditoria') {
-    return chamar('api_auditoria', E.auditoriaPagina || 1, 100).then(function (r) { E.auditoria = r; });
-  }
-  return Promise.resolve();
-}
 
 function irSecao(secao) {
   E.gerenciarSecao = secao;
@@ -4495,6 +4863,7 @@ function telaGerenciar() {
   else if (E.gerenciarSecao === 'migracao') corpo = secaoMigracao();
   else if (E.gerenciarSecao === 'modulos') corpo = secaoModulos();
   else if (E.gerenciarSecao === 'lixeira') corpo = secaoLixeira();
+  else if (E.gerenciarSecao === 'horas') corpo = secaoHoras();
   else corpo = secaoAuditoria();
   if (E.erroAba && E.erroAba.aba === 'gerenciar') corpo = rumiNaoCarregou();
 
@@ -4511,6 +4880,7 @@ function telaGerenciar() {
 function secaoUsuarios(atual) {
   var ehAdmin = rumiEhAdmin(atual.papel);
   var lista = E.usuarios || [];
+  var semLista = E.usuarios ? '' : '<tr><td colspan="7" class="py-6 text-center text-sm text-paipe-suave">Carregando…</td></tr>';
   return '<h2 class="mb-1 text-lg font-semibold">Usuários e permissões</h2>' +
     '<p class="mb-4 text-sm text-paipe-suave">DESENVOLVEDOR faz tudo, inclusive o que é do sistema · ADMIN administra usuários, fases e lixeira · GESTOR e ANALISTA fazem tudo nos cards (criam, preenchem, movem, concluem e excluem) · LEITOR só consulta. Quem cria a própria conta entra como ANALISTA. ' +
       'Cadastrar não libera o acesso: quem entra no site precisa de uma senha, e ela é sorteada aqui.</p>' +
@@ -4531,7 +4901,7 @@ function secaoUsuarios(atual) {
       '<p class="painel p-6 text-center text-sm text-paipe-suave">O seu perfil não vê a lista de usuários. Fale com um administrador.</p>' :
     '<div class="painel overflow-hidden"><table class="tabela"><thead><tr>' +
       '<th>E-mail</th><th>Nome</th><th>Perfil</th><th>Último acesso</th><th>Senha</th><th>Situação</th>' +
-      (ehAdmin ? '<th>Ações</th>' : '') + '</tr></thead><tbody>' +
+      (ehAdmin ? '<th>Ações</th>' : '') + '</tr></thead><tbody>' + semLista +
       lista.map(function (x) {
         return '<tr' + (x.ativo ? '' : ' class="bg-slate-50 text-paipe-suave"') + '>' +
           '<td>' + esc(x.email) + (x.ehVoce ? ' <span class="pilula bg-blue-50 text-paipe-azul">você</span>' : '') + '</td>' +
@@ -4739,6 +5109,7 @@ function secaoAuditoria() {
   return '<h2 class="mb-4 text-lg font-semibold">Trilha de auditoria</h2>' +
     '<div class="painel overflow-hidden"><table class="tabela"><thead><tr>' +
       '<th>Quando</th><th>Usuário</th><th>Entidade</th><th>Registro</th><th>Operação</th><th>Detalhe</th></tr></thead><tbody>' +
+      (E.auditoria ? '' : '<tr><td colspan="6" class="py-6 text-center text-sm text-paipe-suave">Carregando…</td></tr>') +
       a.itens.map(function (l) {
         return '<tr><td class="whitespace-nowrap text-xs">' + dataHora(l.quando) + '</td>' +
           '<td class="text-xs">' + esc(l.usuario) + '</td><td>' + esc(l.entidade) + '</td>' +
@@ -4773,16 +5144,7 @@ document.addEventListener('keydown', function (ev) {
   rumiEsc();
 });
 
-function irAbaDetalhe(aba) {
-  E.detalheAba = aba;
-  desenharDetalhe();
-}
 
-function alternarEdicao(ligar) {
-  E.editando = ligar;
-  if (!ligar) E.rascunho = {};
-  desenharDetalhe();
-}
 
 function campoRascunho(campo, valor) {
   E.rascunho[campo] = valor;
@@ -4944,7 +5306,8 @@ function abaHistorico(d) {
 function abaPlano(d) {
   var podeEditar = E.meta.usuario.podeEditar;
   var lista = d.acoes.map(function (a) {
-    var atrasada = rumiAcaoAtrasada(a);
+    var concluido = rumiDesvioConcluido(d.campos.fase);
+    var atrasada = !concluido && rumiAcaoAtrasada(a);
     return '<article class="painel p-4">' +
       '<header class="mb-2 flex flex-wrap items-center gap-2">' +
         '<span class="grid h-6 w-6 place-items-center rounded-full bg-slate-100 text-xs font-bold">' + a.seq + '</span>' +
@@ -4953,7 +5316,7 @@ function abaPlano(d) {
           ? '<span class="pilula bg-emerald-100 text-emerald-700">Concluída em ' + dataCurta(a.concluidoEm) + '</span>'
           : atrasada
             ? '<span class="pilula bg-red-100 text-red-700">Atrasada desde ' + dataCurta(a.prazo) + '</span>'
-            : '<span class="pilula bg-amber-100 text-amber-800">Em aberto</span>') +
+            : '<span class="pilula bg-amber-100 text-amber-800">Em aberto' + (concluido ? ', desvio concluído' : '') + '</span>') +
         (podeEditar ? '<span class="ml-auto flex gap-1">' +
           '<button class="rounded p-1 hover:bg-slate-100" onclick="editarAcao(' + a.seq + ')" title="Editar">' + icone('lapis', 14) + '</button>' +
           (E.meta.usuario.podeEditar ? '<button class="rounded p-1 text-red-600 hover:bg-red-50" onclick="excluirAcao(' + a.seq + ')" title="Excluir">' + icone('lixeira', 14) + '</button>' : '') +
@@ -4997,7 +5360,7 @@ function rumiMontarAcao(seq) {
         '<textarea class="campo" rows="' + (extra || 2) + '" id="ac_' + id + '">' + esc(valor) + '</textarea></div>';
     }
     if (tipo === 'date') {
-      return '<div><label class="rotulo">' + rotulo + '</label><input type="date" class="campo" id="ac_' + id + '" value="' +
+      return '<div><label class="rotulo">' + rotulo + '</label><input type="date" min="2000-01-01" max="9999-12-31" class="campo" id="ac_' + id + '" value="' +
         rumiDia(valor) + '" /></div>';
     }
     return '<div><label class="rotulo">' + rotulo + '</label><input class="campo" id="ac_' + id + '" value="' + esc(valor) + '" /></div>';
@@ -5054,7 +5417,7 @@ function abrirNovoDesvio() {
         '<div class="md:col-span-2"><label class="rotulo">Título <span class="text-red-500">*</span></label><input class="campo" id="nd_titulo" /></div>' +
         '<div class="md:col-span-2"><label class="rotulo">Descrição do Desvio <span class="text-red-500">*</span></label><textarea class="campo" rows="5" id="nd_descricao"></textarea></div>' +
         '<div><label class="rotulo">Responsável pelo preenchimento</label><input class="campo" id="nd_responsavelPreenchimento" value="' + esc(E.meta.usuario.nome) + '" /></div>' +
-        '<div><label class="rotulo">Data e hora da ocorrência <span class="text-red-500">*</span></label><input type="datetime-local" max="9999-12-31T23:59" class="campo" id="nd_ocorridoEm" /></div>' +
+        '<div><label class="rotulo">Data e hora da ocorrência <span class="text-red-500">*</span></label><input type="datetime-local" min="2000-01-01T00:00" max="9999-12-31T23:59" class="campo" id="nd_ocorridoEm" /></div>' +
       '</div></section>' +
       '<section class="painel p-4"><h3 class="mb-3 text-sm font-semibold">Classificação</h3><div class="grid gap-4 md:grid-cols-2">' +
         sel('unidade', 'Unidade', m.unidades, true) + sel('area', 'Área', m.areas, true) +
@@ -5086,15 +5449,17 @@ function criarDesvio() {
   var dados = {};
   campos.forEach(function (c) {
     var e = el('nd_' + c);
-    if (e && e.value) dados[c] = c === 'ocorridoEm' ? paraIso(e.value) : e.value;
+    if (e && e.value) dados[c] = c === 'ocorridoEm' ? rumiIsoDeLocal(e.value) : e.value;
   });
   if (rumiDataIncompleta(el('camada'))) return;
+  var formulario = el('nd_titulo');
   ocupado(true);
   chamar('api_criarDesvio', dados)
     .then(function (r) {
       ocupado(false);
       aviso('Desvio ' + r.codigo + ' criado.', 'ok');
-      abrirCard(r.codigo);
+      // quem já abriu outra coisa enquanto esperava não perde o que está fazendo
+      if (document.contains(formulario) || !rumiJanelaAberta()) abrirCard(r.codigo);
     })
     .catch(function (e) { ocupado(false); aviso(e.message, 'erro'); });
 }
@@ -5119,7 +5484,12 @@ function fmVisivel(c) {
 
 function fmDefinir(campo, valor) {
   FM_VALORES[campo] = valor;
+  // redesenha e devolve o cursor ao mesmo campo: dá para usar só o teclado
+  var campos = function () { return Array.prototype.slice.call(document.querySelectorAll('#raiz input, #raiz select, #raiz textarea, #raiz button')); };
+  var a = document.activeElement, marca = a && a.getAttribute && a.getAttribute('data-fm');
   fmDesenhar();
+  var volta = marca && campos().filter(function (x) { return x.getAttribute('data-fm') === marca; })[0];
+  if (volta) volta.focus({ preventScroll: true });
 }
 
 function fmDesenhar() {
@@ -5129,17 +5499,17 @@ function fmDesenhar() {
     if (c.tipo === 'textoLongo') {
       corpo = '<textarea class="campo" rows="5" oninput="fmDefinirSemRedesenhar(\'' + c.id + '\', this.value)">' + esc(v) + '</textarea>';
     } else if (c.tipo === 'datahora') {
-      corpo = '<input type="datetime-local" class="campo" value="' + esc(v) + '" oninput="fmDefinirSemRedesenhar(\'' + c.id + '\', this.value)" />';
+      corpo = '<input type="datetime-local" min="2000-01-01T00:00" max="9999-12-31T23:59" class="campo" value="' + esc(v) + '" oninput="fmDefinirSemRedesenhar(\'' + c.id + '\', this.value)" />';
     } else if (c.tipo === 'selecao' || c.tipo === 'selecaoFixa') {
       var itens = FM_DEF.opcoes[c.origem] || [];
-      corpo = '<select class="campo" onchange="fmDefinir(\'' + c.id + '\', this.value)"><option value="">Selecione…</option>' +
+      corpo = '<select class="campo" data-fm="' + c.id + '" onchange="fmDefinir(\'' + c.id + '\', this.value)"><option value="">Selecione…</option>' +
         itens.map(function (i) {
           var nome = i.nome !== undefined ? i.nome : i;
           return '<option' + (v === nome ? ' selected' : '') + '>' + esc(nome) + '</option>';
         }).join('') + '</select>';
     } else if (c.tipo === 'simNao') {
       corpo = '<div class="flex gap-2">' + ['Sim', 'Não', 'Não sei'].map(function (o) {
-        return '<button type="button" onclick="fmDefinir(\'' + c.id + '\', \'' + o + '\')" class="rounded-md border px-4 py-2 text-sm font-medium ' +
+        return '<button type="button" data-fm="' + c.id + o + '" onclick="fmDefinir(\'' + c.id + '\', \'' + o + '\')" class="rounded-md border px-4 py-2 text-sm font-medium ' +
           (v === o ? 'border-paipe-azul bg-blue-50 text-paipe-azul' : 'border-paipe-borda bg-white') + '">' + o + '</button>';
       }).join('') + '</div>';
     } else {
@@ -5164,7 +5534,22 @@ function fmDefinirSemRedesenhar(campo, valor) {
   FM_VALORES[campo] = valor;
 }
 
+/** Data incompleta ou com ano errado: diz o que corrigir, em vez de não fazer nada. */
+function fmDataErrada() {
+  var x = Array.prototype.filter.call(document.querySelectorAll('#raiz input[type="datetime-local"]'), function (i) {
+    return i.validity && (i.validity.badInput || i.validity.rangeOverflow || i.validity.rangeUnderflow);
+  })[0];
+  if (!x) return false;
+  aviso(x.validity.badInput ? 'Complete a data e a hora da ocorrência.' : 'Confira o ano da ocorrência. Ele precisa ter 4 números.', 'erro');
+  x.focus();
+  return true;
+}
+
+/** O que a pessoa digitou é horário de Brasília, seja qual for o fuso do aparelho. */
+function fmInstante(v) { return new Date(String(v).slice(0, 16) + ':00-03:00').toISOString(); }
+
 function fmEnviar() {
+  if (fmDataErrada()) return;
   var faltando = FM_DEF.campos.filter(fmVisivel).filter(function (c) {
     return c.obrigatorio && !FM_VALORES[c.id];
   });
@@ -5175,7 +5560,7 @@ function fmEnviar() {
   var dados = {};
   FM_DEF.campos.filter(fmVisivel).forEach(function (c) {
     if (FM_VALORES[c.id]) {
-      dados[c.id] = c.tipo === 'datahora' ? new Date(FM_VALORES[c.id]).toISOString() : FM_VALORES[c.id];
+      dados[c.id] = c.tipo === 'datahora' ? fmInstante(FM_VALORES[c.id]) : FM_VALORES[c.id];
     }
   });
   var botao = document.getElementById('fmEnviar');
@@ -5222,6 +5607,7 @@ function fmIniciar() {
  * ------------------------------------------------------------------------ */
 
 function telaCentral(interno) {
+  ocupado(false);
   window.RUMI_NA_SESSAO = false;
   window.RUMI_NA_ENTRADA = true;
   window.RUMI_VEZ = (window.RUMI_VEZ || 0) + 1;
@@ -5268,6 +5654,7 @@ function fazerLogin() {
   var email = document.getElementById('loginEmail').value.trim();
   var senha = document.getElementById('loginSenha').value;
   var botao = document.getElementById('loginBotao');
+  if (botao.disabled) return;   // Enter repetido não gasta outra tentativa de senha
   botao.disabled = true;
   botao.textContent = 'Entrando…';
   var caixaManter = document.getElementById('loginManter');
